@@ -1,100 +1,2636 @@
-<!doctype html><html lang="uk"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Удар куль — лаб. №16</title>
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
-<style>
-:root{color-scheme:light;--bg:#eef2f3;--ink:#14272e;--card:#fff;--a:#0b6e75;--b:#b4471f;--line:#c5d2d5}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1d22;--ink:#e3eef0;--card:#182b32;--a:#3fb8bf;--b:#f08a5d;--line:#35505a}}
-body{margin:0 auto;max-width:640px;padding:max(16px,env(safe-area-inset-top)) 16px 40px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-h1{font-size:1.5rem}canvas{width:100%;display:block;border:1px solid var(--line);touch-action:manipulation}
-button,select,input{font:inherit;padding:10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
-input[type=range]{width:100%;padding:0}input[type=number]{width:6em}
-button.go{background:var(--a);color:var(--bg);width:100%;margin:8px 0;border:0;font-weight:600}
-button:disabled{opacity:.4}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-td,th{border-bottom:1px solid var(--line);padding:6px;text-align:right}
-</style></head><body>
-<h1>Дослідження удару двох куль</h1>
-<p><select id="mode"><option value="e">Пружний удар</option><option value="n">Непружний удар (кулі рухаються разом)</option></select></p>
-<p><label>Відео досліду<br><input id="file" type="file" accept="video/*"></label></p>
-<video id="v" muted playsinline preload="auto" style="position:absolute;width:1px;height:1px;opacity:0"></video>
-<div id="work" hidden>
-<p id="hint"></p>
-<input id="seek" type="range" min="0" step="0.0333" value="0" aria-label="Момент відео">
-<canvas id="c"></canvas>
-<button id="undo">Позначити заново</button>
-<button id="run" class="go" disabled>Виміряти кути</button>
-</div>
-<div id="out" hidden><table id="res"></table><canvas id="g" width="640" height="260"></canvas>
-<p><label>Час зіткнення з мікросекундоміра, мкс <input id="t" type="number" inputmode="decimal"></label></p>
-<p id="phys"></p><button id="save" class="go">Додати дослід у таблицю</button></div>
-<h2>Досліди</h2><table id="log"></table><button id="clear">Очистити таблицю</button>
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ГРМ-08" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>ГРМ-08 • Аналізатор Лаб. №16</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --navy: #0f172a;
+      --navy-2: #1e293b;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0284c7;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --nav-h: 64px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+      font-size: 15px;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--navy);
+      color: #fff;
+      padding: 12px 16px;
+      padding-top: max(12px, env(safe-area-inset-top));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(15,23,42,0.18);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 16px;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .status-pill.ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .status-pill.warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 12px 12px calc(var(--nav-h) + env(safe-area-inset-bottom) + 22px);
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--navy);
+      margin: 0 0 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .muted { color: var(--muted); font-size: 13px; }
+    .small { font-size: 12px; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* Buttons */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-size: 14px;
+      font-weight: 600;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+      user-select: none;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn-danger { background: var(--red-soft); color: var(--red); border-color: #fecaca; }
+    .btn-soft { background: var(--primary-soft); color: var(--primary); border-color: #bfdbfe; }
+    .btn-sm { min-height: 36px; padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+    .btn-full { width: 100%; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-row > .btn { flex: 1 1 auto; }
+
+    /* Upload dropzone */
+    .upload-box {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 20px 14px;
+      text-align: center;
+      background: var(--surface-alt);
+      cursor: pointer;
+      display: block;
+    }
+    .upload-box input[type="file"] { display: none; }
+    .upload-icon { font-size: 28px; margin-bottom: 6px; display: block; }
+    .video-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Video Stage */
+    .stage-wrap {
+      position: relative;
+      background: #020617;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 180px;
+      margin-bottom: 10px;
+    }
+    #stageCanvas {
+      display: block;
+      max-width: 100%;
+      max-height: 62vh;
+      width: auto;
+      height: auto;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .stage-hint {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.80);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 8px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* Transport bar */
+    .transport {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type="range"] {
+      flex: 1;
+      height: 28px;
+      accent-color: var(--primary);
+    }
+    .time-readout {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--navy);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      min-width: 98px;
+      text-align: right;
+    }
+
+    /* Segmented controls / Step pills */
+    .seg {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 4px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12.5px;
+      padding: 8px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      min-height: 38px;
+      line-height: 1.2;
+    }
+    .seg button.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(15,23,42,0.10);
+    }
+
+    .step-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .step-pill {
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 44px;
+    }
+    .step-pill .sp-name { font-size: 12.5px; font-weight: 700; color: var(--navy); }
+    .step-pill .sp-sub { font-size: 11px; color: var(--muted); display: block; font-weight: 400; }
+    .step-pill .sp-badge {
+      width: 20px; height: 20px; border-radius: 999px;
+      background: #e2e8f0; color: #64748b;
+      font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-pill.done { border-color: #a7f3d0; background: var(--green-soft); }
+    .step-pill.done .sp-badge { background: var(--green); color: #fff; }
+    .step-pill.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px rgba(29,78,216,0.15); }
+    .step-pill.active .sp-badge { background: var(--primary); color: #fff; }
+
+    /* Form fields */
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .field-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .field input, .field select {
+      width: 100%;
+      min-height: 40px;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .field input:focus, .field select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(29,78,216,0.15);
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+      margin: 8px 0;
+      line-height: 1.4;
+    }
+    .callout-amber { background: var(--amber-soft); border: 1px solid #fde68a; color: #92400e; }
+    .callout-blue { background: var(--primary-soft); border: 1px solid #bfdbfe; color: #1e40af; }
+    .callout-green { background: var(--green-soft); border: 1px solid #a7f3d0; color: #065f46; }
+    .callout-red { background: var(--red-soft); border: 1px solid #fecaca; color: #991b1b; }
+
+    /* Progress bar */
+    .progress-wrap {
+      margin-top: 10px;
+      display: none;
+    }
+    .progress-wrap.show { display: block; }
+    .progress-bar {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width 0.1s linear;
+    }
+
+    /* Results hero */
+    .hero-metric {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: #fff;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .hero-val {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+    }
+    .hero-sub { font-size: 12px; color: #cbd5e1; margin-top: 3px; }
+    .hero-side { text-align: right; font-size: 12px; color: #e2e8f0; }
+
+    #chartCanvas {
+      width: 100%;
+      height: 190px;
+      display: block;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    /* Journal Table */
+    .table-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table.journal {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 520px;
+      font-size: 13px;
+    }
+    table.journal th, table.journal td {
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      padding: 5px;
+      text-align: center;
+    }
+    table.journal th:last-child, table.journal td:last-child { border-right: none; }
+    table.journal th {
+      background: var(--navy);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 4px;
+      white-space: nowrap;
+    }
+    table.journal td.row-num {
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface-alt);
+      width: 34px;
+    }
+    table.journal tr.avg-row td {
+      background: var(--primary-soft);
+      font-weight: 700;
+      color: var(--primary);
+      padding: 7px 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    table.journal tr.err-row td {
+      background: var(--surface-alt);
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 5px 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    table.journal input {
+      width: 100%;
+      min-width: 62px;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-size: 13px;
+      font-family: inherit;
+      padding: 6px 2px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    table.journal input:focus {
+      outline: none;
+      background: #eff6ff;
+      border-radius: 4px;
+    }
+
+    /* Calculation cards */
+    .res-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .res-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .res-box .rk { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    .res-box .rv { font-size: 18px; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .res-box .rf { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      z-index: 50;
+      box-shadow: 0 -2px 10px rgba(15,23,42,0.06);
+    }
+    .bottom-nav button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+    .bottom-nav button .ni { font-size: 20px; line-height: 1; }
+    .bottom-nav button.active { color: var(--primary); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px);
+      transform: translateX(-50%) translateY(20px);
+      background: var(--navy);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 100;
+      max-width: 92vw;
+      text-align: center;
+      box-shadow: 0 6px 20px rgba(15,23,42,0.28);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--navy);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details[open] summary .chev { transform: rotate(180deg); }
+    .chev { transition: transform 0.2s; font-size: 12px; color: var(--muted); }
+
+    .hidden { display: none !important; }
+    .mt-2 { margin-top: 8px; }
+    .mt-3 { margin-top: 12px; }
+    .mb-2 { margin-bottom: 8px; }
+    .list-clean { margin: 6px 0 0 0; padding-left: 18px; font-size: 13.5px; }
+    .list-clean li { margin-bottom: 5px; }
+
+    /* Hidden video element for decoding */
+    #videoEl {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0.001;
+      pointer-events: none;
+      left: -9999px;
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="brand">
+    <img src="./icon-192.png" alt="ГРМ-08" />
+    <div>
+      <div class="brand-title">ГРМ-08 • Лаб. №16</div>
+      <div class="brand-sub">Аналізатор відео співудару кульок</div>
+    </div>
+  </div>
+  <span id="offlineBadge" class="status-pill">Онлайн</span>
+</header>
+
+<video id="videoEl" playsinline muted preload="auto"></video>
+
+<main>
+  <!-- ==================== TAB 1: ANALYZE ==================== -->
+  <section id="tab-analyze" class="tab-pane active">
+    <!-- Video loader -->
+    <div class="card">
+      <div id="uploadPrompt">
+        <label class="upload-box">
+          <input id="videoInput" type="file" accept="video/*" />
+          <span class="upload-icon">🎬</span>
+          <div style="font-weight:700; font-size:15px;">Обрати відео експерименту</div>
+          <div class="muted mt-2">З галереї або одразу з камери телефону. Уся обробка відбувається локально.</div>
+        </label>
+      </div>
+      <div id="videoLoadedBar" class="video-meta hidden">
+        <div style="min-width:0; flex:1;">
+          <div id="videoName" style="font-weight:700; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
+          <div id="videoMetaText" class="muted small num"></div>
+        </div>
+        <label class="btn btn-sm btn-soft" style="flex-shrink:0;">
+          Інше відео
+          <input id="videoInput2" type="file" accept="video/*" style="display:none;" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Stage & Transport -->
+    <div id="stageCard" class="card hidden">
+      <div class="stage-wrap">
+        <canvas id="stageCanvas"></canvas>
+        <div id="stageHint" class="stage-hint">Оберіть крок калібрування нижче та торкніться кадру</div>
+      </div>
+
+      <div class="transport">
+        <div class="scrubber-row">
+          <input id="scrubber" type="range" min="0" max="1" step="0.001" value="0" />
+          <span id="timeReadout" class="time-readout">00:00.000</span>
+        </div>
+        <div class="btn-row">
+          <button id="btnStepBack" class="btn btn-sm" type="button">−1 кадр</button>
+          <button id="btnPlayPause" class="btn btn-sm btn-soft" type="button">▶ Пуск</button>
+          <button id="btnStepFwd" class="btn btn-sm" type="button">+1 кадр</button>
+          <select id="frameStepSel" class="btn btn-sm" style="flex:0 0 auto; font-weight:600;" aria-label="Крок кадру">
+            <option value="30" selected>30 fps</option>
+            <option value="60">60 fps</option>
+            <option value="15">15 fps</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Calibration -->
+    <div id="calibCard" class="card hidden">
+      <div class="card-title">
+        <span>1. Калібрування масштабу та спокою</span>
+        <span id="calibStatus" class="status-pill warn" style="color:#92400e; background:#fef3c7;">Не готово</span>
+      </div>
+
+      <div class="seg" role="tablist">
+        <button id="calModeDia" type="button" class="active">За діаметром (D)</button>
+        <button id="calModeArc" type="button">За шкалою (0° → α)</button>
+      </div>
+
+      <div id="calParamsDia" class="field-grid mb-2">
+        <div class="field">
+          <label for="calDiaMm">Діаметр кульки D, мм</label>
+          <input id="calDiaMm" type="number" step="0.1" min="5" max="100" value="30" />
+        </div>
+        <div class="field">
+          <label for="calLenM">Довжина підвісу l, м</label>
+          <input id="calLenM" type="number" step="0.001" min="0.1" max="5" value="0.473" />
+        </div>
+      </div>
+
+      <div id="calParamsArc" class="field-grid mb-2 hidden">
+        <div class="field">
+          <label for="calArcDeg">Кут між A і B, °</label>
+          <input id="calArcDeg" type="number" step="0.5" min="2" max="45" value="10" />
+        </div>
+        <div class="field">
+          <label for="calLenM2">Довжина підвісу l, м</label>
+          <input id="calLenM2" type="number" step="0.001" min="0.1" max="5" value="0.473" />
+        </div>
+      </div>
+
+      <div class="step-grid">
+        <button type="button" class="step-pill active" data-step="calA" id="pillCalA">
+          <div>
+            <span class="sp-name">Точка A</span>
+            <span class="sp-sub" id="subCalA">Лівий край кульки</span>
+          </div>
+          <span class="sp-badge">1</span>
+        </button>
+        <button type="button" class="step-pill" data-step="calB" id="pillCalB">
+          <div>
+            <span class="sp-name">Точка B</span>
+            <span class="sp-sub" id="subCalB">Правий край кульки</span>
+          </div>
+          <span class="sp-badge">2</span>
+        </button>
+        <button type="button" class="step-pill" data-step="restL" id="pillRestL">
+          <div>
+            <span class="sp-name">Спокій лівої (B₂)</span>
+            <span class="sp-sub">Центр нерухомої кульки</span>
+          </div>
+          <span class="sp-badge">3</span>
+        </button>
+        <button type="button" class="step-pill" data-step="restR" id="pillRestR">
+          <div>
+            <span class="sp-name">Спокій правої (B₁)</span>
+            <span class="sp-sub">Для пари та α₁′</span>
+          </div>
+          <span class="sp-badge">4</span>
+        </button>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnAutoB1" type="button" class="btn btn-sm btn-soft" disabled>Авто B₁ = B₂ + D</button>
+        <button id="btnRefreshTpl" type="button" class="btn btn-sm" disabled>Оновити шаблон тут</button>
+        <button id="btnResetCalib" type="button" class="btn btn-sm btn-danger">Скинути</button>
+      </div>
+
+      <div id="calibInfo" class="callout callout-blue mt-2">
+        Наведіть відео на спокійний кадр (наприклад, на початку відео, коли ліва кулька висить рівно), і поставте мітки <b>A, B, B₂</b>. Під час перетягування пальцем з'явиться <b>лупа</b>.
+      </div>
+    </div>
+
+    <!-- Tracking Mode & Run -->
+    <div id="trackCard" class="card hidden">
+      <div class="card-title">2. Режим вимірювання та запуск</div>
+
+      <div class="seg" role="tablist">
+        <button id="modeElasticL" type="button" class="active">α₂′ Ліва<br><span style="font-weight:400; font-size:10.5px;">(пружний)</span></button>
+        <button id="modePair" type="button">α₂″ Пара (ЦМ)<br><span style="font-weight:400; font-size:10.5px;">(спільний рух)</span></button>
+        <button id="modeElasticR" type="button">α₁′ Права<br><span style="font-weight:400; font-size:10.5px;">(пружний)</span></button>
+      </div>
+
+      <div id="pairNote" class="callout callout-amber hidden">
+        <b>Увага для лаб. №16:</b> відстежується центр мас обох кульок. Для справжнього абсолютно непружного удару (формули 6–7) кульки мають фізично зчепитися (пластилін / магніт). Якщо вони просто коливаються поруч після багаторазових ударів, програма покаже зазор між ними у точці максимуму.
+      </div>
+
+      <div class="field-grid-3 mb-2">
+        <div class="field">
+          <label for="tStart">Початок, с</label>
+          <input id="tStart" type="number" step="0.1" min="0" value="0" />
+        </div>
+        <div class="field">
+          <label for="tEnd">Кінець, с</label>
+          <input id="tEnd" type="number" step="0.1" min="0" value="4" />
+        </div>
+        <div class="field">
+          <label for="sampleFps">Частота, fps</label>
+          <select id="sampleFps">
+            <option value="10">10 fps</option>
+            <option value="15">15 fps</option>
+            <option value="20" selected>20 fps</option>
+            <option value="30">30 fps</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row mb-2">
+        <button id="btnSetStart" type="button" class="btn btn-sm">Початок = тут</button>
+        <button id="btnSetEnd" type="button" class="btn btn-sm">Кінець = тут</button>
+      </div>
+
+      <div class="field mb-2">
+        <label for="dirMode">Який максимум шукати</label>
+        <select id="dirMode">
+          <option value="left" selected>Макс. ліворуч (від’ємний x від спокою)</option>
+          <option value="right">Макс. праворуч (додатний x від спокою)</option>
+          <option value="abs">Макс. за модулем |α| (у будь-який бік)</option>
+        </select>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnAnalyze" type="button" class="btn btn-primary" disabled>▶ Аналізувати відрізок</button>
+        <button id="btnManualMode" type="button" class="btn" disabled>✋ Замір вручну</button>
+      </div>
+
+      <div id="progressWrap" class="progress-wrap">
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span id="progressText" class="muted small num">Обробка…</span>
+          <button id="btnCancel" type="button" class="btn btn-sm btn-danger">Зупинити</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="resultCard" class="card hidden">
+      <div class="card-title">
+        <span>3. Результат вимірювання</span>
+        <span id="resMethodBadge" class="small muted"></span>
+      </div>
+
+      <div class="hero-metric">
+        <div>
+          <div id="resAngleVal" class="hero-val">—°</div>
+          <div id="resAngleSub" class="hero-sub">—</div>
+        </div>
+        <div class="hero-side num">
+          <div id="resTime">t = — с</div>
+          <div id="resDx">Δx = — мм</div>
+          <div id="resConf">Впевн.: —%</div>
+        </div>
+      </div>
+
+      <div id="gapWarning" class="callout callout-amber hidden"></div>
+
+      <canvas id="chartCanvas" width="700" height="190"></canvas>
+      <div class="muted small mt-2" style="text-align:center;">Торкніться графіка, щоб перейти на відповідний кадр відео та перевірити положення.</div>
+
+      <div class="btn-row mt-2">
+        <button id="btnJumpPeak" type="button" class="btn btn-sm btn-soft">👁 Показати пік на відео</button>
+        <button id="btnMeasureCurrent" type="button" class="btn btn-sm">↺ Взяти кут із поточного кадру</button>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
+
+      <div class="field-grid mb-2">
+        <div class="field">
+          <label for="saveTrial">Номер досліду</label>
+          <select id="saveTrial"></select>
+        </div>
+        <div class="field">
+          <label for="saveCol">Куди записати</label>
+          <select id="saveCol">
+            <option value="a2p">α₂′ (після удару, ліва)</option>
+            <option value="a2pp">α₂″ (спільний рух пари)</option>
+            <option value="a1p">α₁′ (після удару, права)</option>
+            <option value="a1">α₁ (початковий кут)</option>
+          </select>
+        </div>
+      </div>
+      <button id="btnSaveJournal" type="button" class="btn btn-green btn-full">💾 Записати в журнал</button>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: JOURNAL ==================== -->
+  <section id="tab-journal" class="tab-pane">
+    <div class="card">
+      <details>
+        <summary>
+          <span>Константи установки ГРМ-08</span>
+          <span class="chev">▼</span>
+        </summary>
+        <div class="field-grid mt-3">
+          <div class="field">
+            <label for="constL">Довжина підвісу l, м (±0.002)</label>
+            <input id="constL" type="number" step="0.001" value="0.473" />
+          </div>
+          <div class="field">
+            <label for="constG">g, м/с²</label>
+            <input id="constG" type="number" step="0.01" value="9.81" />
+          </div>
+          <div class="field">
+            <label for="constM1">Маса m₁ (вдаряюча), г</label>
+            <input id="constM1" type="number" step="0.1" value="120.0" />
+          </div>
+          <div class="field">
+            <label for="constM2">Маса m₂ (друга), г</label>
+            <input id="constM2" type="number" step="0.1" value="120.0" />
+          </div>
+          <div class="field">
+            <label for="constD">Діаметр кульки D, мм</label>
+            <input id="constD" type="number" step="0.1" value="30.0" />
+          </div>
+          <div class="field">
+            <label for="timeUnit">Одиниця часу t (мікросекундомір)</label>
+            <select id="timeUnit">
+              <option value="us" selected>мкс (10⁻⁶ с)</option>
+              <option value="ms">мс (10⁻³ с)</option>
+              <option value="s">с</option>
+            </select>
+          </div>
+        </div>
+        <div class="muted small mt-2">
+          Примітка: у методичці біля формули (3) трапляється друкарська помилка, де m₂ названо «вдаряючою»; у розрахунках використано правильну відповідність m₁ — вдаряюча (права), m₂ — куля, по якій б’ють (ліва). Якщо α₁′ — відскок у протилежний бік, вводьте її зі знаком <b>«−»</b>.
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Журнал вимірів (Лаб. №16)</span>
+        <span class="muted small">Автозбереження</span>
+      </div>
+
+      <div class="table-scroll">
+        <table class="journal">
+          <thead>
+            <tr>
+              <th>№</th>
+              <th>α₁, °</th>
+              <th>α₁′, °</th>
+              <th>α₂′, °</th>
+              <th>α₂″, °</th>
+              <th id="thTime">t, мкс</th>
+            </tr>
+          </thead>
+          <tbody id="journalBody"></tbody>
+        </table>
+      </div>
+
+      <div class="btn-row mt-2">
+        <button id="btnAddRow" type="button" class="btn btn-sm">+ Дослід</button>
+        <button id="btnRemoveRow" type="button" class="btn btn-sm">− Останній</button>
+        <button id="btnLoadDemo" type="button" class="btn btn-sm btn-soft">Приклад</button>
+        <button id="btnClearJournal" type="button" class="btn btn-sm btn-danger">Очистити</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Розрахунок за формулами (1)–(11)</div>
+      <div id="calcGrid" class="res-grid"></div>
+      <div id="calcChecks" class="mt-2"></div>
+
+      <div class="btn-row mt-3">
+        <button id="btnExportCsv" type="button" class="btn btn-primary btn-sm">⬇ Експорт CSV (Excel)</button>
+        <button id="btnCopySummary" type="button" class="btn btn-soft btn-sm">📋 Копіювати звіт</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: INSTALL / GUIDE ==================== -->
+  <section id="tab-install" class="tab-pane">
+    <div class="card">
+      <div class="card-title">Встановлення на смартфон (PWA)</div>
+      <p class="muted" style="margin-top:0;">
+        Програма працює повністю в браузері та офлайн після першого відкриття за QR-кодом — відео нікуди не надсилається.
+      </p>
+
+      <div id="installActionBox" class="hidden mb-2">
+        <button id="btnInstallPwa" type="button" class="btn btn-primary btn-full">📲 Встановити «ГРМ-08» на екран</button>
+      </div>
+
+      <div id="swStatusBox" class="callout callout-blue">Перевірка готовності до офлайн-роботи…</div>
+
+      <div class="btn-row mt-2">
+        <button id="btnCopyUrl" type="button" class="btn btn-sm btn-soft">🔗 Копіювати посилання</button>
+        <button id="btnShareUrl" type="button" class="btn btn-sm">↗ Поділитися</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Як додати іконку на головний екран</div>
+      <p style="margin:0 0 6px 0; font-weight:700; font-size:13.5px;">Android (Chrome / Edge / Samsung Internet):</p>
+      <ol class="list-clean" style="margin-bottom:10px;">
+        <li>Відскануйте QR-код камерою та відкрийте посилання в браузері.</li>
+        <li>Натисніть кнопку <b>«Встановити»</b> вище або меню <b>⋮ → Додати на головний екран / Встановити додаток</b>.</li>
+      </ol>
+      <p style="margin:0 0 6px 0; font-weight:700; font-size:13.5px;">iPhone (Safari):</p>
+      <ol class="list-clean">
+        <li>Відкрийте посилання з QR-коду саме у <b>Safari</b>.</li>
+        <li>Натисніть <b>Поділитися</b> (квадрат зі стрілкою) → <b>«На початковий екран»</b> → <b>«Додати»</b>.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Поради для точної зйомки на ГРМ-08</div>
+      <ul class="list-clean">
+        <li><b>Висота камери:</b> тримайте телефон на рівні центрів кульок (а не нижче на столі), строго перпендикулярно площині коливань — це прибирає паралакс.</li>
+        <li><b>Фіксація телефону:</b> поставте смартфон на упор/штатив — навіть легке тремтіння рук спотворює Δx.</li>
+        <li><b>Без руки позаду кульки:</b> після пуску правої кульки одразу відводьте руку вбік, щоб рукав не перекривав ліву кульку у верхній точці.</li>
+        <li><b>Кадр спокою:</b> на початку або в кінці відео залиште 0.5–1 с, де кульки висять рівно — зручно знімати B₂ та B₁.</li>
+        <li><b>Точніше калібрування:</b> якщо чітко видно цифри на дуговій шкалі, режим <b>«За шкалою (0° → 10°)»</b> дає меншу похибку масштабу, ніж діаметр 30 мм.</li>
+        <li><b>Фізика непружного удару:</b> для формул (6)–(7) кульки потрібно зчепити (пластилін/магніт), інакше повторні пружні зіткнення й затухання дадуть розбіжність за імпульсом.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav" aria-label="Навігація">
+  <button type="button" class="active" data-tab="analyze"><span class="ni">🎯</span><span>Аналіз</span></button>
+  <button type="button" data-tab="journal"><span class="ni">📊</span><span>Журнал</span></button>
+  <button type="button" data-tab="install"><span class="ni">📲</span><span>Встановлення</span></button>
+</nav>
+
+<div id="toast" class="toast"></div>
+
 <script>
-const $=id=>document.getElementById(id),v=$('v'),c=$('c'),x=c.getContext('2d',{willReadFrequently:true});
-const D=180/Math.PI,g=9.81,L=0.473,M=0.12;
-const steps=['Поставте повзунок на кадр, де права куля ще притиснута до магніту. Торкніться точки підвісу правої кулі.','Торкніться центра правої (відведеної) кулі.','Торкніться точки підвісу лівої кулі.','Торкніться центра лівої (нерухомої) кулі.','Позначки готові. Натисніть «Виміряти кути».'];
-let pts=[],last=null,busy=false,armed=false;
-const seek=t=>new Promise(r=>{if(Math.abs(v.currentTime-t)<1e-4&&v.readyState>1)return r();v.onseeked=()=>r();v.currentTime=t});
-function draw(extra){x.drawImage(v,0,0,c.width,c.height);const m=extra||pts;x.lineWidth=3;
-m.forEach((p,i)=>{x.strokeStyle=i<2?'#ffb000':'#00e5ff';x.beginPath();x.arc(p.x,p.y,6,0,7);x.stroke();if(i%2){x.beginPath();x.moveTo(m[i-1].x,m[i-1].y);x.lineTo(p.x,p.y);x.stroke()}})}
-function ui(){$('hint').textContent=steps[pts.length];$('run').disabled=pts.length<4||busy}
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;v.src=URL.createObjectURL(f);v.load();
-v.onloadeddata=async()=>{v.onloadeddata=null;try{await v.play()}catch(_){}v.pause();
-const k=Math.min(1,560/Math.max(v.videoWidth,v.videoHeight));c.width=v.videoWidth*k;c.height=v.videoHeight*k;
-$('seek').max=v.duration;$('seek').value=0;pts=[];$('work').hidden=false;$('out').hidden=true;await seek(0.01);draw();ui()};
-v.onerror=()=>alert('Телефон не зміг відкрити це відео. Зніміть його у форматі MP4 (H.264).')};
-$('seek').oninput=async e=>{if(busy)return;pts=[];ui();await seek(+e.target.value);draw()};
-c.onclick=e=>{if(busy||pts.length>3)return;const r=c.getBoundingClientRect();pts.push({x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height});draw();ui()};
-$('undo').onclick=()=>{if(!busy){pts=[];draw();ui()}};
-const gray=()=>{const d=x.getImageData(0,0,c.width,c.height).data,a=new Float32Array(c.width*c.height);for(let i=0;i<a.length;i++)a[i]=.3*d[4*i]+.59*d[4*i+1]+.11*d[4*i+2];return a};
-function ball(img,P,B,r){const R=Math.hypot(B.x-P.x,B.y-P.y),th=Math.atan2(B.x-P.x,B.y-P.y),T=[];
-for(let j=-r;j<=r;j+=2)for(let i=-r;i<=r;i+=2)if(i*i+j*j<=r*r)T.push([i,j,img[Math.round(B.y+j)*c.width+Math.round(B.x+i)]||0]);
-return{P,R,th,vel:0,T}}
-function score(img,b,th,R){const cx=b.P.x+R*Math.sin(th),cy=b.P.y+R*Math.cos(th);let s=0;
-for(const[i,j,val]of b.T){const X=Math.round(cx+i),Y=Math.round(cy+j);const q=(X<0||Y<0||X>=c.width||Y>=c.height)?255:img[Y*c.width+X]-val;s+=q*q}return s/b.T.length}
-function track(img,b,ok){const pred=b.th+b.vel,h=.25/D;let best=1e18,bt=pred,br=b.R;
-for(let k=-32;k<=32;k++)for(const dr of[-3,0,3]){const t=pred+k*h;if(!ok(t))continue;const s=score(img,b,t,b.R+dr);if(s<best){best=s;bt=t;br=b.R+dr}}
-const a=score(img,b,bt-h,br),d=score(img,b,bt+h,br),den=a-2*best+d;if(den>0)bt+=h*Math.max(-.5,Math.min(.5,.5*(a-d)/den));
-b.vel=bt-b.th;b.th=bt;b.err=best;return bt}
-$('run').onclick=async()=>{busy=true;ui();try{
-const start=+$('seek').value||0.01;await seek(start);x.drawImage(v,0,0,c.width,c.height);let img=gray();
-const gap=Math.abs(pts[0].x-pts[2].x),r=Math.max(7,Math.round(gap*.42));
-const A=ball(img,pts[0],pts[1],r),B=ball(img,pts[2],pts[3],r),zero=B.th,side=Math.sign(A.P.x-B.P.x)||1;
-const bx=(b,t)=>b.P.x+b.R*Math.sin(t),data=[];let hit=-1,peak=0,first=0,joint=null;const mode=$('mode').value;
-for(let t=start;t<v.duration&&data.length<3600;t+=1/30){await seek(t);x.drawImage(v,0,0,c.width,c.height);img=gray();
-const a=track(img,A,q=>side*(bx(A,q)-bx(B,B.th+B.vel))>r),b=track(img,B,q=>side*(bx(A,a)-bx(B,q))>r);
-data.push([t-start,(a-zero)*D,(b-zero)*D]);
-draw([A.P,{x:bx(A,a),y:A.P.y+A.R*Math.cos(a)},B.P,{x:bx(B,b),y:B.P.y+B.R*Math.cos(b)}]);
-$('hint').textContent='Обробка: '+Math.round(100*t/v.duration)+'%';
-const dev=Math.abs((b-zero)*D);if(hit<0&&dev>1.5)hit=Math.max(0,data.length-2);
-if(hit>=0){peak=Math.max(peak,dev);if(!first&&peak>2.5&&dev<peak-2)first=data.length;
-if(first&&mode!='e')break;
-if(mode=='e'&&first&&data.length-hit>=60&&data.length%3==0){const w=data.slice(-45),amp=Math.max(...w.map(d=>Math.abs(d[1]+d[2])/2)),diff=Math.max(...w.map(d=>Math.abs(d[1]-d[2])));
-if(amp>1.5&&diff<.25*amp+.5){joint=amp;break}}}}
-if(hit<0)throw Error('Удар не знайдено: ліва куля не зрушила. Перевірте позначки та повторіть.');
-const ext=(arr,i)=>arr.reduce((m,d)=>Math.abs(d[i])>Math.abs(m)?d[i]:m,0);
-const a0=ext(data.slice(0,hit+1),1),after=data.slice(hit+2,first||data.length),a1=ext(after,1),a2=ext(after,2);
-last={j:joint,mode,a0:Math.abs(a0),a1:Math.abs(a1),a2:Math.abs(a2),forward:Math.sign(a1)!==Math.sign(a0)};
-show(data);$('hint').textContent='Готово. Перевірте графік нижче.';
-}catch(e){$('hint').textContent=e.message}busy=false;$('run').disabled=false};
-const V=a=>2*Math.sqrt(g*L)*Math.sin(a/D/2),f=(n,d=1)=>n.toFixed(d).replace('.',',');
-function show(data){$('out').hidden=false;
-const rows=[['Кут пуску α₁',last.a0]].concat(last.mode=='e'?[['Права після удару α₁′',last.a1],['Ліва після удару α₂′',last.a2]]:[['Разом після удару α₂″',last.a2]]);if(last.j!=null)rows.push(['Разом після затухання',last.j]);
-$('res').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td><b>${f(r[1])}°</b></td></tr>`).join('')+(last.mode=='e'&&last.j==null?'<tr><th>Разом після затухання</th><td>не знайдено</td></tr>':'');
-const k=$('g').getContext('2d'),W=640,H=260,end=data[data.length-1][0]||1,max=Math.max(5,...data.flatMap(d=>[Math.abs(d[1]),Math.abs(d[2])]));
-k.clearRect(0,0,W,H);k.fillStyle='#888';k.fillRect(0,H/2,W,1);k.font='20px sans-serif';k.fillText('±'+f(max)+'°  помаранчевий: права, синій: ліва',8,22);
-[[1,'#d9731f'],[2,'#1597a5']].forEach(([i,col])=>{k.strokeStyle=col;k.lineWidth=3;k.beginPath();data.forEach(d=>k.lineTo(d[0]/end*W,H/2-d[i]/max*(H/2-30)));k.stroke()});phys()}
-function phys(){if(!last)return;const P=M*V(last.a0),v2=V(last.a2);
-const P2=last.mode=='e'?M*(last.forward?1:-1)*V(last.a1)+M*v2:2*M*v2,t=+$('t').value*1e-6;
-$('phys').textContent=`Імпульс до удару: ${f(P,4)} кг·м/с, після: ${f(P2,4)} кг·м/с.`+(t>0?` Середня сила удару: ${f(M*v2/t,0)} Н.`:'')}
-$('t').oninput=phys;
-let log=[];try{log=JSON.parse(localStorage.getItem('lab16'))||[]}catch(_){}
-function table(){const keys=['a0','a1','a2','j'];let h='';
-for(const[m,n]of[['e','Пружний'],['n','Непружний']]){const l=log.filter(o=>o.mode==m);if(!l.length)continue;
-const row=(name,o)=>`<tr><td>${name}</td>${keys.map(k=>`<td>${m=='n'&&k=='a1'?'':o[k]==null?'':f(o[k])}</td>`).join('')}</tr>`;
-h+=`<tr><th>${n}</th><th>α₁</th><th>${m=='e'?'α₁′':''}</th><th>${m=='e'?'α₂′':'α₂″'}</th><th>${m=='e'?'разом':''}</th></tr>`+l.map((o,i)=>row(i+1,o)).join('')+row('Середнє',Object.fromEntries(keys.map(k=>[k,(a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null)(l.map(o=>o[k]).filter(n=>n!=null))])))}
-$('log').innerHTML=h||'<tr><td>Ще немає дослідів. Виміряйте перший і додайте його сюди.</td></tr>'}
-const store=()=>{try{localStorage.setItem('lab16',JSON.stringify(log))}catch(_){}table()};
-$('save').onclick=()=>{if(last){log.push(last);last=null;store();$('out').hidden=true}};
-$('clear').onclick=()=>{if(confirm('Видалити всі досліди?')){log=[];store()}};
-table();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-</script></body></html>
+(() => {
+  'use strict';
+
+  // ---------------- Utilities ----------------
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const fmt = (v, d = 2) => Number.isFinite(v) ? v.toFixed(d) : '—';
+  const fmtTime = (sec) => {
+    if (!Number.isFinite(sec) || sec < 0) return '00:00.000';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    const ms = Math.round((sec - Math.floor(sec)) * 1000);
+    return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(Math.min(999,ms)).padStart(3,'0')}`;
+  };
+
+  let toastTimer = null;
+  function toast(msg, ms = 2400) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  }
+
+  // ---------------- State ----------------
+  const state = {
+    videoUrl: null,
+    videoReady: false,
+    videoW: 0,
+    videoH: 0,
+    duration: 0,
+    // Calibration points stored normalized [0..1]
+    calMode: 'dia', // 'dia' | 'arc'
+    activeStep: 'calA', // 'calA' | 'calB' | 'restL' | 'restR' | 'manual'
+    calA: null,
+    calB: null,
+    restL: null,
+    restR: null,
+    restRIsAuto: false,
+    templateL: null, // { data: Float32Array, maskIdx: Int32Array, norm, half, size, procW, procH, srcTime }
+    templateR: null,
+    tplRFromL: false,
+    // Manual marker
+    manualPt: null,
+    manualTime: 0,
+    // Tracking mode
+    trackMode: 'elasticL', // 'elasticL' | 'pair' | 'elasticR'
+    analyzing: false,
+    cancelFlag: false,
+    // Last analysis result
+    lastResult: null, // { mode, samples:[{t,angle,signed,xL,yL,xR,yR,xCM,conf,gapMm}], peakIdx, peakT, peakAngle, peakSigned, peakDxMm, peakConf, peakGapMm, isManual }
+    // Dragging state
+    dragging: null, // step key or null
+    dragPos: null,
+    // Journal persisted state
+    journal: loadJournalState(),
+    deferredInstall: null,
+  };
+
+  function defaultJournalState() {
+    const rows = Array.from({ length: 10 }, () => ({ a1: '', a1p: '', a2p: '', a2pp: '', t: '' }));
+    return {
+      l: 0.473,
+      g: 9.81,
+      m1: 120.0,
+      m2: 120.0,
+      D: 30.0,
+      timeUnit: 'us',
+      rows
+    };
+  }
+
+  function loadJournalState() {
+    try {
+      const raw = localStorage.getItem('grm08_lab16_v1');
+      if (!raw) return defaultJournalState();
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.rows) || parsed.rows.length === 0) return defaultJournalState();
+      return { ...defaultJournalState(), ...parsed };
+    } catch {
+      return defaultJournalState();
+    }
+  }
+
+  function saveJournalState() {
+    try { localStorage.setItem('grm08_lab16_v1', JSON.stringify(state.journal)); } catch {}
+  }
+
+  // ---------------- DOM Refs ----------------
+  const videoEl = $('videoEl');
+  const stageCanvas = $('stageCanvas');
+  const stageCtx = stageCanvas.getContext('2d');
+  const chartCanvas = $('chartCanvas');
+  const chartCtx = chartCanvas.getContext('2d');
+  const scrubber = $('scrubber');
+
+  // Offscreen processing canvas
+  const procCanvas = document.createElement('canvas');
+  const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+
+  // ---------------- Tabs & Navigation ----------------
+  document.querySelectorAll('.bottom-nav button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.tab;
+      document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+      if (tab === 'journal') renderJournal();
+      if (tab === 'analyze' && state.lastResult) drawChart();
+    });
+  });
+
+  // ---------------- Offline & PWA ----------------
+  function updateOnlineBadge() {
+    const b = $('offlineBadge');
+    if (navigator.onLine) {
+      b.textContent = 'Онлайн';
+      b.className = 'status-pill ok';
+    } else {
+      b.textContent = 'Офлайн';
+      b.className = 'status-pill warn';
+    }
+  }
+  window.addEventListener('online', updateOnlineBadge);
+  window.addEventListener('offline', updateOnlineBadge);
+  updateOnlineBadge();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => {
+          $('swStatusBox').className = 'callout callout-green';
+          $('swStatusBox').textContent = '✅ Готово до роботи офлайн (кеш оновлено).';
+        })
+        .catch(() => {
+          $('swStatusBox').className = 'callout callout-amber';
+          $('swStatusBox').textContent = 'Для офлайн-кешу та встановлення потрібен запуск по HTTPS (наприклад, Netlify Drop або GitHub Pages).';
+        });
+    });
+  } else {
+    $('swStatusBox').className = 'callout callout-amber';
+    $('swStatusBox').textContent = 'Цей браузер не підтримує Service Worker. Відкрийте посилання в Chrome або Safari.';
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    state.deferredInstall = e;
+    $('installActionBox').classList.remove('hidden');
+  });
+
+  $('btnInstallPwa').addEventListener('click', async () => {
+    if (!state.deferredInstall) return;
+    state.deferredInstall.prompt();
+    const res = await state.deferredInstall.userChoice;
+    if (res && res.outcome === 'accepted') {
+      toast('Додаток встановлюється!');
+      $('installActionBox').classList.add('hidden');
+    }
+    state.deferredInstall = null;
+  });
+
+  window.addEventListener('appinstalled', () => {
+    $('installActionBox').classList.add('hidden');
+    toast('ГРМ-08 додано на головний екран ✅');
+  });
+
+  $('btnCopyUrl').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      toast('Посилання скопійовано');
+    } catch {
+      toast('Не вдалося скопіювати');
+    }
+  });
+
+  $('btnShareUrl').addEventListener('click', async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: 'ГРМ-08 • Лаб. №16', url: location.href }); } catch {}
+    } else {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        toast('Посилання скопійовано');
+      } catch { toast('Поділитися недоступно в цьому браузері'); }
+    }
+  });
+
+  // ---------------- Video Loading & Playback ----------------
+  function handleVideoFile(file) {
+    if (!file) return;
+    if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+    state.videoUrl = URL.createObjectURL(file);
+    state.videoReady = false;
+    state.lastResult = null;
+    resetCalibration(true);
+
+    $('videoName').textContent = file.name || 'video.mp4';
+    $('uploadPrompt').classList.add('hidden');
+    $('videoLoadedBar').classList.remove('hidden');
+    $('resultCard').classList.add('hidden');
+
+    videoEl.src = state.videoUrl;
+    videoEl.load();
+  }
+
+  $('videoInput').addEventListener('change', (e) => handleVideoFile(e.target.files[0]));
+  $('videoInput2').addEventListener('change', (e) => handleVideoFile(e.target.files[0]));
+
+  videoEl.addEventListener('loadedmetadata', () => {
+    state.videoW = videoEl.videoWidth;
+    state.videoH = videoEl.videoHeight;
+    state.duration = videoEl.duration || 0;
+    scrubber.max = state.duration > 0 ? state.duration.toFixed(3) : 1;
+    scrubber.value = 0;
+
+    // Fit stage canvas resolution cleanly keeping exact video aspect ratio (max 960 px)
+    const maxDim = 960;
+    const scale = Math.min(1, maxDim / Math.max(state.videoW, state.videoH));
+    stageCanvas.width = Math.max(1, Math.round(state.videoW * scale));
+    stageCanvas.height = Math.max(1, Math.round(state.videoH * scale));
+
+    $('videoMetaText').textContent = `${state.videoW}×${state.videoH} • ${fmt(state.duration, 2)} с`;
+    $('tStart').value = '0';
+    $('tEnd').value = Math.min(state.duration, 6).toFixed(1);
+    $('stageCard').classList.remove('hidden');
+    $('calibCard').classList.remove('hidden');
+    $('trackCard').classList.remove('hidden');
+
+    seekTo(Math.min(0.05, state.duration * 0.02)).then(() => {
+      state.videoReady = true;
+      renderStage();
+      updateCalibUI();
+      toast('Відео завантажено!');
+    });
+  });
+
+  videoEl.addEventListener('error', () => {
+    toast('Не вдалося відкрити відео. Спробуйте формат MP4 (H.264).', 3500);
+  });
+
+  let seekPromiseResolve = null;
+  videoEl.addEventListener('seeked', () => {
+    if (seekPromiseResolve) {
+      const fn = seekPromiseResolve;
+      seekPromiseResolve = null;
+      fn();
+    }
+    if (!state.analyzing) renderStage();
+  });
+
+  function seekTo(t) {
+    const target = clamp(t, 0, Math.max(0, state.duration - 0.001));
+    scrubber.value = target;
+    $('timeReadout').textContent = `${fmtTime(target)}`;
+    if (Math.abs(videoEl.currentTime - target) < 0.001 && videoEl.readyState >= 2) {
+      if (!state.analyzing) renderStage();
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (seekPromiseResolve === finish) seekPromiseResolve = null;
+        resolve();
+      };
+      const timer = setTimeout(finish, 900);
+      seekPromiseResolve = finish;
+      try {
+        videoEl.currentTime = target;
+      } catch {
+        finish();
+      }
+    });
+  }
+
+  let rafId = null;
+  function playLoop() {
+    if (videoEl.paused || videoEl.ended) {
+      $('btnPlayPause').textContent = '▶ Пуск';
+      cancelAnimationFrame(rafId);
+      rafId = null;
+      renderStage();
+      return;
+    }
+    scrubber.value = videoEl.currentTime;
+    $('timeReadout').textContent = fmtTime(videoEl.currentTime);
+    renderStage();
+    rafId = requestAnimationFrame(playLoop);
+  }
+
+  $('btnPlayPause').addEventListener('click', () => {
+    if (!state.videoReady) return;
+    if (videoEl.paused || videoEl.ended) {
+      videoEl.play().then(() => {
+        $('btnPlayPause').textContent = '⏸ Пауза';
+        playLoop();
+      }).catch(() => toast('Не вдалося запустити відтворення'));
+    } else {
+      videoEl.pause();
+      $('btnPlayPause').textContent = '▶ Пуск';
+    }
+  });
+
+  scrubber.addEventListener('input', () => {
+    if (!state.videoReady || state.analyzing) return;
+    if (!videoEl.paused) { videoEl.pause(); $('btnPlayPause').textContent = '▶ Пуск'; }
+    seekTo(parseFloat(scrubber.value));
+  });
+
+  $('btnStepBack').addEventListener('click', () => {
+    if (!state.videoReady) return;
+    videoEl.pause(); $('btnPlayPause').textContent = '▶ Пуск';
+    const dt = 1 / Number($('frameStepSel').value || 30);
+    seekTo(videoEl.currentTime - dt);
+  });
+
+  $('btnStepFwd').addEventListener('click', () => {
+    if (!state.videoReady) return;
+    videoEl.pause(); $('btnPlayPause').textContent = '▶ Пуск';
+    const dt = 1 / Number($('frameStepSel').value || 30);
+    seekTo(videoEl.currentTime + dt);
+  });
+
+  $('btnSetStart').addEventListener('click', () => {
+    $('tStart').value = videoEl.currentTime.toFixed(2);
+    toast(`Початок: ${fmt(videoEl.currentTime, 2)} с`);
+  });
+  $('btnSetEnd').addEventListener('click', () => {
+    $('tEnd').value = videoEl.currentTime.toFixed(2);
+    toast(`Кінець: ${fmt(videoEl.currentTime, 2)} с`);
+  });
+
+  // ---------------- Calibration Helpers ----------------
+  function getCalParams() {
+    const Dmm = parseFloat($('calDiaMm').value) || state.journal.D || 30;
+    const lenM = parseFloat(state.calMode === 'dia' ? $('calLenM').value : $('calLenM2').value) || state.journal.l || 0.473;
+    const lenMm = lenM * 1000;
+    const arcDeg = parseFloat($('calArcDeg').value) || 10;
+    return { Dmm, lenM, lenMm, arcDeg };
+  }
+
+  function syncLenInputs(val) {
+    $('calLenM').value = val;
+    $('calLenM2').value = val;
+  }
+  $('calLenM').addEventListener('input', () => { $('calLenM2').value = $('calLenM').value; updateCalibUI(); renderStage(); });
+  $('calLenM2').addEventListener('input', () => { $('calLenM').value = $('calLenM2').value; updateCalibUI(); renderStage(); });
+  $('calDiaMm').addEventListener('input', () => { updateCalibUI(); renderStage(); });
+  $('calArcDeg').addEventListener('input', () => { updateCalibUI(); renderStage(); });
+
+  function computeScale() {
+    if (!state.calA || !state.calB || !state.videoW || !state.videoH) return null;
+    const { Dmm, lenMm, arcDeg } = getCalParams();
+    const dxPx = (state.calB.x - state.calA.x) * state.videoW;
+    const dyPx = (state.calB.y - state.calA.y) * state.videoH;
+    let distPx, refMm;
+    if (state.calMode === 'dia') {
+      distPx = Math.hypot(dxPx, dyPx);
+      refMm = Dmm;
+    } else {
+      distPx = Math.abs(dxPx);
+      refMm = lenMm * Math.sin(arcDeg * Math.PI / 180);
+    }
+    if (distPx < 5 || refMm <= 0) return null;
+    const pxPerMm = distPx / refMm;
+    const mmPerPx = refMm / distPx;
+    const ballDiaPx = Dmm * pxPerMm;
+    return { pxPerMm, mmPerPx, ballDiaPx, distPx, refMm, Dmm, lenMm };
+  }
+
+  function dxNormToAngle(dxNorm, scale) {
+    const dxMm = dxNorm * state.videoW * scale.mmPerPx;
+    const ratio = clamp(dxMm / scale.lenMm, -1, 1);
+    const signedDeg = Math.asin(ratio) * 180 / Math.PI;
+    return { dxMm, signedDeg, absDeg: Math.abs(signedDeg) };
+  }
+
+  function setCalMode(mode) {
+    state.calMode = mode;
+    $('calModeDia').classList.toggle('active', mode === 'dia');
+    $('calModeArc').classList.toggle('active', mode === 'arc');
+    $('calParamsDia').classList.toggle('hidden', mode !== 'dia');
+    $('calParamsArc').classList.toggle('hidden', mode !== 'arc');
+    if (mode === 'dia') {
+      $('subCalA').textContent = 'Лівий край кульки';
+      $('subCalB').textContent = 'Правий край кульки';
+    } else {
+      $('subCalA').textContent = 'Поділка 0° на шкалі';
+      $('subCalB').textContent = `Поділка ${$('calArcDeg').value}° на шкалі`;
+    }
+    updateCalibUI();
+    renderStage();
+  }
+  $('calModeDia').addEventListener('click', () => setCalMode('dia'));
+  $('calModeArc').addEventListener('click', () => setCalMode('arc'));
+
+  function setActiveStep(step) {
+    state.activeStep = step;
+    document.querySelectorAll('.step-pill').forEach(p => {
+      p.classList.toggle('active', p.dataset.step === step);
+    });
+    updateHint();
+    renderStage();
+  }
+
+  document.querySelectorAll('.step-pill').forEach(p => {
+    p.addEventListener('click', () => setActiveStep(p.dataset.step));
+  });
+
+  function updateHint() {
+    const map = {
+      calA: state.calMode === 'dia' ? 'Торкніться ЛІВОГО краю кульки (можна тягнути з лупою)' : 'Торкніться поділки 0° на дуговій шкалі',
+      calB: state.calMode === 'dia' ? 'Торкніться ПРАВОГО краю тієї ж кульки' : `Торкніться поділки ${$('calArcDeg').value}° на дуговій шкалі`,
+      restL: 'Перейдіть на спокійний кадр і торкніться ЦЕНТРУ лівої кульки (B₂)',
+      restR: 'Торкніться ЦЕНТРУ правої кульки (B₁) або натисніть «Авто B₁ = B₂ + D»',
+      manual: 'РУЧНИЙ ЗАМІР: торкніться центру кульки (або середини пари) на піковому кадрі'
+    };
+    $('stageHint').textContent = map[state.activeStep] || '';
+  }
+
+  function resetCalibration(silent = false) {
+    state.calA = null;
+    state.calB = null;
+    state.restL = null;
+    state.restR = null;
+    state.restRIsAuto = false;
+    state.templateL = null;
+    state.templateR = null;
+    state.tplRFromL = false;
+    state.manualPt = null;
+    state.activeStep = 'calA';
+    updateCalibUI();
+    renderStage();
+    if (!silent) toast('Мітки скинуто');
+  }
+  $('btnResetCalib').addEventListener('click', () => resetCalibration(false));
+
+  $('btnAutoB1').addEventListener('click', () => {
+    const sc = computeScale();
+    if (!sc || !state.restL) {
+      toast('Спочатку поставте A, B і B₂');
+      return;
+    }
+    const nx = clamp(state.restL.x + sc.ballDiaPx / state.videoW, 0.01, 0.99);
+    state.restR = { x: nx, y: state.restL.y };
+    state.restRIsAuto = true;
+    state.templateR = state.templateL;
+    state.tplRFromL = true;
+    updateCalibUI();
+    renderStage();
+    toast('B₁ обчислено як B₂ + D ✅');
+  });
+
+  $('btnRefreshTpl').addEventListener('click', () => {
+    const sc = computeScale();
+    if (!sc || !state.restL) return;
+    const okL = extractTemplateAtCurrentFrame(state.restL, sc, 'L');
+    if (state.restR && !state.restRIsAuto) {
+      extractTemplateAtCurrentFrame(state.restR, sc, 'R');
+      state.tplRFromL = false;
+    } else if (okL) {
+      state.templateR = state.templateL;
+      state.tplRFromL = true;
+    }
+    if (okL) toast('Шаблон кульки оновлено з поточного кадру ✅');
+    updateCalibUI();
+  });
+
+  function updateCalibUI() {
+    const sc = computeScale();
+    $('pillCalA').classList.toggle('done', !!state.calA);
+    $('pillCalB').classList.toggle('done', !!state.calB);
+    $('pillRestL').classList.toggle('done', !!state.restL);
+    $('pillRestR').classList.toggle('done', !!state.restR);
+
+    $('btnAutoB1').disabled = !(sc && state.restL);
+    $('btnRefreshTpl').disabled = !(sc && state.restL && state.videoReady);
+
+    const readySingle = !!(sc && state.restL);
+    const readyPair = !!(sc && state.restL && state.restR);
+    const readyR = !!(sc && state.restR);
+
+    let modeReady = false;
+    if (state.trackMode === 'elasticL') modeReady = readySingle;
+    else if (state.trackMode === 'pair') modeReady = readyPair;
+    else modeReady = readyR;
+
+    $('btnAnalyze').disabled = !modeReady || state.analyzing;
+    $('btnManualMode').disabled = !readySingle || state.analyzing;
+
+    const statusEl = $('calibStatus');
+    const infoEl = $('calibInfo');
+    if (sc && state.restL && state.restR) {
+      statusEl.textContent = 'Готово (4/4)';
+      statusEl.className = 'status-pill ok';
+      statusEl.style.color = '#065f46';
+      statusEl.style.background = '#d1fae5';
+      const tplNote = state.tplRFromL ? ' · шаблон B₁ взято з лівої кульки' : '';
+      infoEl.className = 'callout callout-green mt-2';
+      infoEl.innerHTML = `Масштаб: <b>${fmt(sc.pxPerMm, 2)} px/мм</b> (кулька ≈ <b>${fmt(sc.ballDiaPx, 1)} px</b>, l = ${fmt(sc.lenM, 3)} м)${tplNote}. Можна запускати аналіз.`;
+    } else if (sc && state.restL) {
+      statusEl.textContent = 'Частково (3/4)';
+      statusEl.className = 'status-pill';
+      statusEl.style.color = '#1e40af';
+      statusEl.style.background = '#dbeafe';
+      infoEl.className = 'callout callout-blue mt-2';
+      infoEl.innerHTML = `Масштаб: <b>${fmt(sc.pxPerMm, 2)} px/мм</b> (кулька ≈ <b>${fmt(sc.ballDiaPx, 1)} px</b>). Для α₂′ уже готово; для пари (α₂″) натисніть <b>«Авто B₁ = B₂ + D»</b> або поставте B₁ вручну.`;
+    } else {
+      statusEl.textContent = 'Не готово';
+      statusEl.className = 'status-pill warn';
+      statusEl.style.color = '#92400e';
+      statusEl.style.background = '#fef3c7';
+      infoEl.className = 'callout callout-blue mt-2';
+      infoEl.innerHTML = `Наведіть відео на спокійний кадр (коли ліва кулька висить рівно), і поставте мітки <b>A, B, B₂</b>. Під час перетягування пальцем з'явиться <b>лупа</b>.`;
+    }
+
+    if (state.calMode === 'arc') {
+      $('subCalB').textContent = `Поділка ${$('calArcDeg').value}° на шкалі`;
+    }
+    updateHint();
+  }
+
+  // ---------------- Pointer Placement + Magnifying Loupe ----------------
+  function getNormPosFromEvent(ev) {
+    const rect = stageCanvas.getBoundingClientRect();
+    const x = clamp((ev.clientX - rect.left) / rect.width, 0, 1);
+    const y = clamp((ev.clientY - rect.top) / rect.height, 0, 1);
+    return { x, y };
+  }
+
+  function applyStepPoint(step, pt, finalize = false) {
+    if (step === 'calA') state.calA = pt;
+    else if (step === 'calB') state.calB = pt;
+    else if (step === 'restL') state.restL = pt;
+    else if (step === 'restR') { state.restR = pt; state.restRIsAuto = false; }
+    else if (step === 'manual') {
+      state.manualPt = pt;
+      state.manualTime = videoEl.currentTime;
+    }
+
+    if (finalize) {
+      const sc = computeScale();
+      if (step === 'restL' && sc) {
+        extractTemplateAtCurrentFrame(state.restL, sc, 'L');
+        if (state.restRIsAuto || !state.templateR) {
+          state.templateR = state.templateL;
+          state.tplRFromL = true;
+        }
+      } else if (step === 'restR' && sc) {
+        extractTemplateAtCurrentFrame(state.restR, sc, 'R');
+        state.tplRFromL = false;
+      } else if (step === 'manual' && sc) {
+        recordManualMeasurement();
+      }
+      // Advance to next unset step automatically
+      if (step === 'calA' && !state.calB) setActiveStep('calB');
+      else if (step === 'calB' && !state.restL) setActiveStep('restL');
+      else if (step === 'restL' && !state.restR) setActiveStep('restR');
+      updateCalibUI();
+    }
+    renderStage();
+  }
+
+  stageCanvas.addEventListener('pointerdown', (ev) => {
+    if (!state.videoReady || state.analyzing) return;
+    ev.preventDefault();
+    stageCanvas.setPointerCapture(ev.pointerId);
+    if (!videoEl.paused) { videoEl.pause(); $('btnPlayPause').textContent = '▶ Пуск'; }
+    const pt = getNormPosFromEvent(ev);
+    // Allow dragging an existing nearby marker directly
+    const candidates = [
+      ['calA', state.calA],
+      ['calB', state.calB],
+      ['restL', state.restL],
+      ['restR', state.restR],
+      ['manual', state.manualPt]
+    ];
+    let hit = state.activeStep;
+    let bestD = 0.055; // ~5.5% of canvas
+    for (const [k, p] of candidates) {
+      if (!p) continue;
+      if (k === 'manual' && state.activeStep !== 'manual') continue;
+      const d = Math.hypot(p.x - pt.x, p.y - pt.y);
+      if (d < bestD) { bestD = d; hit = k; }
+    }
+    state.dragging = hit;
+    state.dragPos = pt;
+    if (hit !== state.activeStep && hit !== 'manual') setActiveStep(hit);
+    applyStepPoint(hit, pt, false);
+  });
+
+  stageCanvas.addEventListener('pointermove', (ev) => {
+    if (!state.dragging) return;
+    ev.preventDefault();
+    const pt = getNormPosFromEvent(ev);
+    state.dragPos = pt;
+    applyStepPoint(state.dragging, pt, false);
+  });
+
+  stageCanvas.addEventListener('pointerup', (ev) => {
+    if (!state.dragging) return;
+    ev.preventDefault();
+    const pt = getNormPosFromEvent(ev);
+    const step = state.dragging;
+    state.dragging = null;
+    state.dragPos = null;
+    applyStepPoint(step, pt, true);
+  });
+
+  stageCanvas.addEventListener('pointercancel', () => {
+    state.dragging = null;
+    state.dragPos = null;
+    renderStage();
+  });
+
+  // ---------------- Canvas Rendering ----------------
+  function drawPin(ctx, x, y, color, label, radius = 9) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, radius + 3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Fine crosshair center
+    ctx.beginPath();
+    ctx.moveTo(x - 16, y); ctx.lineTo(x - 4, y);
+    ctx.moveTo(x + 4, y); ctx.lineTo(x + 16, y);
+    ctx.moveTo(x, y - 16); ctx.lineTo(x, y - 4);
+    ctx.moveTo(x, y + 4); ctx.lineTo(x, y + 16);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Label pill
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    const tw = ctx.measureText(label).width;
+    const lx = x - tw / 2 - 5;
+    const ly = y - radius - 26;
+    ctx.fillStyle = 'rgba(15,23,42,0.85)';
+    ctx.fillRect(lx, Math.max(4, ly), tw + 10, 20);
+    ctx.fillStyle = '#fff';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, lx + 5, Math.max(14, ly + 10));
+    ctx.restore();
+  }
+
+  function renderStage() {
+    const cw = stageCanvas.width;
+    const ch = stageCanvas.height;
+    if (!cw || !ch) return;
+    stageCtx.clearRect(0, 0, cw, ch);
+    if (videoEl.readyState >= 2) {
+      stageCtx.drawImage(videoEl, 0, 0, cw, ch);
+    }
+
+    const sc = computeScale();
+
+    // Draw scale segment A-B
+    if (state.calA && state.calB) {
+      const ax = state.calA.x * cw, ay = state.calA.y * ch;
+      const bx = state.calB.x * cw, by = state.calB.y * ch;
+      stageCtx.save();
+      stageCtx.strokeStyle = '#f59e0b';
+      stageCtx.lineWidth = 3;
+      stageCtx.setLineDash([6, 4]);
+      stageCtx.beginPath();
+      stageCtx.moveTo(ax, ay);
+      stageCtx.lineTo(bx, by);
+      stageCtx.stroke();
+      stageCtx.restore();
+    }
+
+    // Draw ROI horizontal band & resting reference vertical line
+    const _m1 = parseFloat(state.journal.m1) || 120;
+    const _m2 = parseFloat(state.journal.m2) || 120;
+    const refBall = state.trackMode === 'elasticR' ? state.restR
+      : state.trackMode === 'pair' && state.restL && state.restR
+        ? { x: (_m2 * state.restL.x + _m1 * state.restR.x) / (_m1 + _m2), y: (state.restL.y + state.restR.y) / 2 }
+        : state.restL;
+
+    if (refBall && sc) {
+      const rx = refBall.x * cw;
+      const ry = refBall.y * ch;
+      const roiHalfPx = sc.ballDiaPx * (cw / state.videoW) * 0.9;
+      stageCtx.save();
+      stageCtx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+      stageCtx.fillRect(0, ry - roiHalfPx, cw, roiHalfPx * 2);
+      stageCtx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+      stageCtx.lineWidth = 2;
+      stageCtx.setLineDash([5, 5]);
+      stageCtx.beginPath();
+      stageCtx.moveTo(rx, Math.max(0, ry - roiHalfPx * 2.5));
+      stageCtx.lineTo(rx, Math.min(ch, ry + roiHalfPx * 2.5));
+      stageCtx.stroke();
+      stageCtx.restore();
+    }
+
+    // Draw tracked overlay for current timestamp if results exist
+    if (state.lastResult && !state.lastResult.isManual && state.lastResult.samples.length > 0 && sc) {
+      const ct = videoEl.currentTime;
+      const samples = state.lastResult.samples;
+      let nearest = samples[0], minDt = Math.abs(samples[0].t - ct);
+      for (let i = 1; i < samples.length; i++) {
+        const dt = Math.abs(samples[i].t - ct);
+        if (dt < minDt) { minDt = dt; nearest = samples[i]; }
+      }
+      if (minDt < 0.08) {
+        const rDraw = (sc.ballDiaPx / 2) * (cw / state.videoW);
+        stageCtx.save();
+        if (state.lastResult.mode === 'pair' && nearest.xL != null && nearest.xR != null) {
+          stageCtx.strokeStyle = '#22c55e';
+          stageCtx.lineWidth = 3;
+          stageCtx.beginPath(); stageCtx.arc(nearest.xL * cw, nearest.yL * ch, rDraw, 0, Math.PI * 2); stageCtx.stroke();
+          stageCtx.beginPath(); stageCtx.arc(nearest.xR * cw, nearest.yR * ch, rDraw, 0, Math.PI * 2); stageCtx.stroke();
+          // Connecting line & CM
+          stageCtx.beginPath(); stageCtx.moveTo(nearest.xL * cw, nearest.yL * ch); stageCtx.lineTo(nearest.xR * cw, nearest.yR * ch); stageCtx.stroke();
+          const cmx = nearest.xCM * cw, cmy = ((nearest.yL + nearest.yR) / 2) * ch;
+          stageCtx.fillStyle = '#ec4899';
+          stageCtx.beginPath(); stageCtx.arc(cmx, cmy, 7, 0, Math.PI * 2); stageCtx.fill();
+          // Horizontal Δx arrow from rest midpoint
+          if (refBall) {
+            stageCtx.strokeStyle = '#ec4899';
+            stageCtx.lineWidth = 3;
+            stageCtx.beginPath(); stageCtx.moveTo(refBall.x * cw, cmy - rDraw - 14); stageCtx.lineTo(cmx, cmy - rDraw - 14); stageCtx.stroke();
+          }
+        } else if (nearest.xTrack != null) {
+          const tx = nearest.xTrack * cw, ty = nearest.yTrack * ch;
+          stageCtx.strokeStyle = '#22c55e';
+          stageCtx.lineWidth = 3;
+          stageCtx.beginPath(); stageCtx.arc(tx, ty, rDraw, 0, Math.PI * 2); stageCtx.stroke();
+          stageCtx.fillStyle = '#22c55e';
+          stageCtx.beginPath(); stageCtx.arc(tx, ty, 5, 0, Math.PI * 2); stageCtx.fill();
+          if (refBall) {
+            stageCtx.strokeStyle = '#f43f5e';
+            stageCtx.lineWidth = 3;
+            stageCtx.beginPath(); stageCtx.moveTo(refBall.x * cw, ty - rDraw - 14); stageCtx.lineTo(tx, ty - rDraw - 14); stageCtx.stroke();
+          }
+        }
+        // Live readout tag on canvas
+        stageCtx.font = 'bold 18px system-ui, sans-serif';
+        const txt = `α = ${fmt(Math.abs(nearest.signed), 2)}°`;
+        const w = stageCtx.measureText(txt).width;
+        stageCtx.fillStyle = 'rgba(15,23,42,0.85)';
+        stageCtx.fillRect(10, ch - 42, w + 18, 32);
+        stageCtx.fillStyle = '#6ee7b7';
+        stageCtx.textBaseline = 'middle';
+        stageCtx.fillText(txt, 19, ch - 26);
+        stageCtx.restore();
+      }
+    }
+
+    // Draw pins
+    if (state.calA) drawPin(stageCtx, state.calA.x * cw, state.calA.y * ch, '#f59e0b', 'A', 7);
+    if (state.calB) drawPin(stageCtx, state.calB.x * cw, state.calB.y * ch, '#f59e0b', 'B', 7);
+    if (state.restL) drawPin(stageCtx, state.restL.x * cw, state.restL.y * ch, '#38bdf8', 'B₂', 7);
+    if (state.restR) drawPin(stageCtx, state.restR.x * cw, state.restR.y * ch, '#a855f7', 'B₁', 7);
+    if (state.manualPt && state.activeStep === 'manual') {
+      drawPin(stageCtx, state.manualPt.x * cw, state.manualPt.y * ch, '#ec4899', 'Пік', 8);
+    }
+
+    // Magnifying loupe during drag
+    if (state.dragging && state.dragPos && videoEl.readyState >= 2) {
+      const px = state.dragPos.x * cw;
+      const py = state.dragPos.y * ch;
+      const r = Math.min(cw, ch) * 0.14;
+      const zoom = 2.6;
+      const ly = py > r * 2.3 ? py - r * 1.45 : py + r * 1.45;
+      const lx = clamp(px, r + 10, cw - r - 10);
+
+      stageCtx.save();
+      stageCtx.beginPath();
+      stageCtx.arc(lx, ly, r, 0, Math.PI * 2);
+      stageCtx.fillStyle = '#000';
+      stageCtx.fill();
+      stageCtx.clip();
+
+      const srcW = (r * 2 / zoom) * (state.videoW / cw);
+      const srcH = (r * 2 / zoom) * (state.videoH / ch);
+      const sx = state.dragPos.x * state.videoW - srcW / 2;
+      const sy = state.dragPos.y * state.videoH - srcH / 2;
+      stageCtx.drawImage(videoEl, sx, sy, srcW, srcH, lx - r, ly - r, r * 2, r * 2);
+
+      // Loupe crosshair
+      stageCtx.strokeStyle = '#38bdf8';
+      stageCtx.lineWidth = 1.5;
+      stageCtx.beginPath();
+      stageCtx.moveTo(lx - r, ly); stageCtx.lineTo(lx + r, ly);
+      stageCtx.moveTo(lx, ly - r); stageCtx.lineTo(lx, ly + r);
+      stageCtx.stroke();
+      stageCtx.restore();
+
+      stageCtx.save();
+      stageCtx.beginPath();
+      stageCtx.arc(lx, ly, r, 0, Math.PI * 2);
+      stageCtx.strokeStyle = '#fff';
+      stageCtx.lineWidth = 3;
+      stageCtx.stroke();
+      stageCtx.restore();
+    }
+  }
+
+  // ---------------- ZNCC Circularly-Masked Template Tracking ----------------
+  function getProcDims() {
+    const procW = Math.min(440, state.videoW);
+    const procH = Math.max(1, Math.round(state.videoH * (procW / state.videoW)));
+    return { procW, procH };
+  }
+
+  function grabRoiGray(yCenterNorm, roiHalfProcPx) {
+    const { procW, procH } = getProcDims();
+    const cy = Math.round(yCenterNorm * procH);
+    const y0 = clamp(Math.round(cy - roiHalfProcPx), 0, procH - 1);
+    const y1 = clamp(Math.round(cy + roiHalfProcPx), y0 + 1, procH);
+    const roiH = y1 - y0;
+
+    procCanvas.width = procW;
+    procCanvas.height = roiH;
+    const srcY = y0 * (state.videoH / procH);
+    const srcH = roiH * (state.videoH / procH);
+    procCtx.drawImage(videoEl, 0, srcY, state.videoW, srcH, 0, 0, procW, roiH);
+    const img = procCtx.getImageData(0, 0, procW, roiH).data;
+    const gray = new Float32Array(procW * roiH);
+    for (let i = 0, j = 0; i < img.length; i += 4, j++) {
+      gray[j] = 0.299 * img[i] + 0.587 * img[i + 1] + 0.114 * img[i + 2];
+    }
+    return { gray, w: procW, h: roiH, yOffset: y0, procW, procH };
+  }
+
+  function extractTemplateAtCurrentFrame(ptNorm, sc, which) {
+    if (!videoEl || videoEl.readyState < 2) return false;
+    const { procW, procH } = getProcDims();
+    const diaProc = sc.ballDiaPx * (procW / state.videoW);
+    // Odd patch size around 1.05 * ball diameter (tight circle avoids background sleeve)
+    let half = Math.round(diaProc * 0.52);
+    half = clamp(half, 7, 24);
+    const size = half * 2 + 1;
+    const roiHalf = Math.ceil(diaProc * 1.15) + 4;
+    const roi = grabRoiGray(ptNorm.y, roiHalf);
+
+    const cx = clamp(Math.round(ptNorm.x * procW), half, procW - 1 - half);
+    const cy = clamp(Math.round(ptNorm.y * procH) - roi.yOffset, half, roi.h - 1 - half);
+
+    const rMaskSq = (half * 0.96) * (half * 0.96);
+    const maskOffsets = [];
+    const rawVals = [];
+    const coarseIdx = [];
+    for (let dy = -half; dy <= half; dy++) {
+      for (let dx = -half; dx <= half; dx++) {
+        if (dx * dx + dy * dy <= rMaskSq) {
+          const val = roi.gray[(cy + dy) * roi.w + (cx + dx)];
+          const idx = maskOffsets.length;
+          maskOffsets.push(dy * roi.w + dx, dx, dy);
+          rawVals.push(val);
+          if ((dx % 2 === 0) && (dy % 2 === 0)) coarseIdx.push(idx);
+        }
+      }
+    }
+    const n = rawVals.length;
+    if (n < 20) return false;
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += rawVals[i];
+    const mean = sum / n;
+    const tVals = new Float32Array(n);
+    let sq = 0;
+    for (let i = 0; i < n; i++) {
+      const v = rawVals[i] - mean;
+      tVals[i] = v;
+      sq += v * v;
+    }
+    const norm = Math.sqrt(sq);
+    if (norm < 1e-3) return false;
+
+    // Coarse normalization
+    let cSum = 0;
+    for (let k = 0; k < coarseIdx.length; k++) cSum += rawVals[coarseIdx[k]];
+    const cMean = cSum / coarseIdx.length;
+    const cVals = new Float32Array(coarseIdx.length);
+    const cOff = new Int32Array(coarseIdx.length);
+    let cSq = 0;
+    for (let k = 0; k < coarseIdx.length; k++) {
+      const idx = coarseIdx[k];
+      const v = rawVals[idx] - cMean;
+      cVals[k] = v;
+      cSq += v * v;
+      const dx = maskOffsets[idx * 3 + 1];
+      const dy = maskOffsets[idx * 3 + 2];
+      cOff[k] = dy * roi.w + dx;
+    }
+    const cNorm = Math.sqrt(cSq) || 1;
+
+    const fullOff = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      fullOff[i] = maskOffsets[i * 3];
+    }
+
+    const tpl = {
+      n, half, size, procW, procH,
+      tVals, norm, fullOff,
+      cVals, cNorm, cOff,
+      srcTime: videoEl.currentTime
+    };
+    if (which === 'L') state.templateL = tpl;
+    else state.templateR = tpl;
+    return true;
+  }
+
+  function znccAt(gray, stride, cx, cy, vals, off, tNorm, n) {
+    const base = cy * stride + cx;
+    let sum = 0, sumSq = 0, dot = 0;
+    for (let i = 0; i < n; i++) {
+      const p = gray[base + off[i]];
+      sum += p;
+      sumSq += p * p;
+      dot += p * vals[i];
+    }
+    const pVar = sumSq - (sum * sum) / n;
+    if (pVar < 1e-2) return -1;
+    // Note: since sum(tVals) == 0, sum((p - mean)*t) == sum(p*t)
+    return dot / (tNorm * Math.sqrt(pVar));
+  }
+
+  function matchTemplate(roi, tpl, xMinPx, xMaxPx, yCenterProcPx, dyRangePx, prevXPx, maxJumpPx) {
+    const half = tpl.half;
+    const x0 = clamp(Math.floor(xMinPx), half, roi.w - 1 - half);
+    const x1 = clamp(Math.ceil(xMaxPx), x0, roi.w - 1 - half);
+    const cyLocal = Math.round(yCenterProcPx - roi.yOffset);
+    const y0 = clamp(Math.floor(cyLocal - dyRangePx), half, roi.h - 1 - half);
+    const y1 = clamp(Math.ceil(cyLocal + dyRangePx), y0, roi.h - 1 - half);
+
+    // Coarse search (stride 2) keeping top 3 separated candidates
+    const topCands = [];
+    for (let y = y0; y <= y1; y += 2) {
+      for (let x = x0; x <= x1; x += 2) {
+        let s = znccAt(roi.gray, roi.w, x, y, tpl.cVals, tpl.cOff, tpl.cNorm, tpl.cVals.length);
+        if (prevXPx != null && maxJumpPx > 0) {
+          const jump = Math.abs(x - prevXPx);
+          if (jump > maxJumpPx) s -= 0.18 * Math.min(2, (jump - maxJumpPx) / maxJumpPx);
+        }
+        if (topCands.length < 3 || s > topCands[topCands.length - 1].s) {
+          topCands.push({ x, y, s });
+          topCands.sort((a, b) => b.s - a.s);
+          if (topCands.length > 3) topCands.pop();
+        }
+      }
+    }
+
+    // Fine search (stride 1) around top coarse candidates
+    let bestX = x0, bestY = y0, bestS = -2;
+    const evaluated = new Set();
+    for (const c of topCands) {
+      const fx0 = clamp(c.x - 3, x0, x1);
+      const fx1 = clamp(c.x + 3, x0, x1);
+      const fy0 = clamp(c.y - 3, y0, y1);
+      const fy1 = clamp(c.y + 3, y0, y1);
+      for (let y = fy0; y <= fy1; y++) {
+        for (let x = fx0; x <= fx1; x++) {
+          const key = y * roi.w + x;
+          if (evaluated.has(key)) continue;
+          evaluated.add(key);
+          let s = znccAt(roi.gray, roi.w, x, y, tpl.tVals, tpl.fullOff, tpl.norm, tpl.n);
+          if (prevXPx != null && maxJumpPx > 0) {
+            const jump = Math.abs(x - prevXPx);
+            if (jump > maxJumpPx) s -= 0.18 * Math.min(2, (jump - maxJumpPx) / maxJumpPx);
+          }
+          if (s > bestS) { bestS = s; bestX = x; bestY = y; }
+        }
+      }
+    }
+
+    // Sub-pixel parabolic refinement in X & Y
+    let subX = bestX, subY = bestY;
+    if (bestX > x0 && bestX < x1) {
+      const sl = znccAt(roi.gray, roi.w, bestX - 1, bestY, tpl.tVals, tpl.fullOff, tpl.norm, tpl.n);
+      const sc = znccAt(roi.gray, roi.w, bestX, bestY, tpl.tVals, tpl.fullOff, tpl.norm, tpl.n);
+      const sr = znccAt(roi.gray, roi.w, bestX + 1, bestY, tpl.tVals, tpl.fullOff, tpl.norm, tpl.n);
+      const denom = sl - 2 * sc + sr;
+      if (Math.abs(denom) > 1e-5 && denom < 0) subX = bestX + clamp(0.5 * (sl - sr) / denom, -0.5, 0.5);
+    }
+    if (bestY > y0 && bestY < y1) {
+      const su = znccAt(roi.gray, roi.w, bestX, bestY - 1, tpl.tVals, tpl.fullOff, tpl.norm, tpl.n);
+      const sc = znccAt(roi.gray, roi.w, bestX, bestY, tpl.tVals, tpl.fullOff, tpl.norm, tpl.n);
+      const sd = znccAt(roi.gray, roi.w, bestX, bestY + 1, tpl.tVals, tpl.fullOff, tpl.norm, tpl.n);
+      const denom = su - 2 * sc + sd;
+      if (Math.abs(denom) > 1e-5 && denom < 0) subY = bestY + clamp(0.5 * (su - sd) / denom, -0.5, 0.5);
+    }
+
+    // Raw confidence without jump penalty
+    const rawConf = znccAt(roi.gray, roi.w, bestX, bestY, tpl.tVals, tpl.fullOff, tpl.norm, tpl.n);
+    return {
+      xProc: subX,
+      yProc: subY + roi.yOffset,
+      xNorm: subX / roi.procW,
+      yNorm: (subY + roi.yOffset) / roi.procH,
+      conf: clamp(rawConf, 0, 1)
+    };
+  }
+
+  // ---------------- Mode Selector ----------------
+  function setTrackMode(mode) {
+    state.trackMode = mode;
+    $('modeElasticL').classList.toggle('active', mode === 'elasticL');
+    $('modePair').classList.toggle('active', mode === 'pair');
+    $('modeElasticR').classList.toggle('active', mode === 'elasticR');
+    $('pairNote').classList.toggle('hidden', mode !== 'pair');
+    if (mode === 'elasticL') {
+      $('dirMode').value = 'left';
+      $('saveCol').value = 'a2p';
+    } else if (mode === 'elasticR') {
+      $('dirMode').value = 'right';
+      $('saveCol').value = 'a1p';
+    } else {
+      $('dirMode').value = 'abs';
+      $('saveCol').value = 'a2pp';
+    }
+    updateCalibUI();
+    renderStage();
+  }
+  $('modeElasticL').addEventListener('click', () => setTrackMode('elasticL'));
+  $('modePair').addEventListener('click', () => setTrackMode('pair'));
+  $('modeElasticR').addEventListener('click', () => setTrackMode('elasticR'));
+
+  // ---------------- Main Analysis Loop ----------------
+  $('btnAnalyze').addEventListener('click', async () => {
+    const sc = computeScale();
+    if (!sc || !state.videoReady) return;
+    if (state.trackMode === 'elasticL' && !state.templateL) { toast('Поставте B₂ на спокійному кадрі'); return; }
+    if (state.trackMode === 'elasticR' && !state.templateR) { toast('Поставте B₁ на спокійному кадрі'); return; }
+    if (state.trackMode === 'pair' && (!state.templateL || !state.restR)) { toast('Поставте B₂ та B₁'); return; }
+
+    const tStart = clamp(parseFloat($('tStart').value) || 0, 0, state.duration);
+    const tEnd = clamp(parseFloat($('tEnd').value) || state.duration, tStart + 0.1, state.duration);
+    const fps = parseInt($('sampleFps').value, 10) || 20;
+    const dt = 1 / fps;
+    const times = [];
+    for (let t = tStart; t <= tEnd + 1e-6; t += dt) times.push(Math.min(t, state.duration - 0.005));
+    if (times.length < 3) { toast('Занадто короткий відрізок'); return; }
+
+    videoEl.pause();
+    $('btnPlayPause').textContent = '▶ Пуск';
+    state.analyzing = true;
+    state.cancelFlag = false;
+    $('btnAnalyze').disabled = true;
+    $('btnManualMode').disabled = true;
+    $('progressWrap').classList.add('show');
+    $('progressFill').style.width = '0%';
+
+    const { procW, procH } = getProcDims();
+    const diaProc = sc.ballDiaPx * (procW / state.videoW);
+    const roiHalf = Math.ceil(diaProc * 1.15) + 4;
+    const dyRange = Math.max(4, Math.round(diaProc * 0.45));
+    const maxJump = diaProc * 1.5;
+
+    const m1 = parseFloat(state.journal.m1) || 120;
+    const m2 = parseFloat(state.journal.m2) || 120;
+    const restMidX = state.restL && state.restR ? (m2 * state.restL.x + m1 * state.restR.x) / (m1 + m2) : 0.5;
+    const yRefNorm = state.trackMode === 'elasticR' ? state.restR.y
+      : state.trackMode === 'pair' ? (state.restL.y + state.restR.y) / 2
+      : state.restL.y;
+
+    const samples = [];
+    let prevXL = null, prevXR = null, prevXT = null;
+
+    for (let i = 0; i < times.length; i++) {
+      if (state.cancelFlag) break;
+      const t = times[i];
+      await seekTo(t);
+
+      const roi = grabRoiGray(yRefNorm, roiHalf);
+      const yCenterProc = yRefNorm * procH;
+
+      if (state.trackMode === 'elasticL') {
+        const xMin = 0;
+        const xMax = Math.min(procW - 1, (state.restL.x * procW) + diaProc * 0.55);
+        const m = matchTemplate(roi, state.templateL, xMin, xMax, yCenterProc, dyRange, prevXT, maxJump);
+        prevXT = m.xProc;
+        const ang = dxNormToAngle(m.xNorm - state.restL.x, sc);
+        samples.push({
+          t, xTrack: m.xNorm, yTrack: m.yNorm,
+          dxMm: ang.dxMm, signed: ang.signedDeg, angle: ang.absDeg, conf: m.conf
+        });
+      } else if (state.trackMode === 'elasticR') {
+        const xMin = Math.max(0, (state.restR.x * procW) - diaProc * 0.55);
+        const xMax = procW - 1;
+        const m = matchTemplate(roi, state.templateR || state.templateL, xMin, xMax, yCenterProc, dyRange, prevXT, maxJump);
+        prevXT = m.xProc;
+        const ang = dxNormToAngle(m.xNorm - state.restR.x, sc);
+        samples.push({
+          t, xTrack: m.xNorm, yTrack: m.yNorm,
+          dxMm: ang.dxMm, signed: ang.signedDeg, angle: ang.absDeg, conf: m.conf
+        });
+      } else {
+        // Dual-ball tracking with non-overlap constraint
+        const tplL = state.templateL;
+        const tplR = state.templateR || state.templateL;
+        const mL = matchTemplate(roi, tplL, 0, procW - 1 - diaProc * 0.72, yCenterProc, dyRange, prevXL, maxJump);
+        const rMinX = Math.max(0, mL.xProc + diaProc * 0.72);
+        const mR = matchTemplate(roi, tplR, rMinX, procW - 1, yCenterProc, dyRange, prevXR, maxJump);
+        prevXL = mL.xProc;
+        prevXR = mR.xProc;
+
+        const xCM = (m2 * mL.xNorm + m1 * mR.xNorm) / (m1 + m2);
+        const ang = dxNormToAngle(xCM - restMidX, sc);
+        const sepMm = (mR.xNorm - mL.xNorm) * state.videoW * sc.mmPerPx;
+        const gapMm = Math.max(0, sepMm - sc.Dmm);
+        samples.push({
+          t, xL: mL.xNorm, yL: mL.yNorm, xR: mR.xNorm, yR: mR.yNorm, xCM,
+          dxMm: ang.dxMm, signed: ang.signedDeg, angle: ang.absDeg,
+          conf: Math.min(mL.conf, mR.conf), gapMm
+        });
+      }
+
+      const pct = Math.round(((i + 1) / times.length) * 100);
+      $('progressFill').style.width = pct + '%';
+      $('progressText').textContent = `Кадр ${i + 1} / ${times.length} (${pct}%)`;
+    }
+
+    state.analyzing = false;
+    $('progressWrap').classList.remove('show');
+    updateCalibUI();
+
+    if (state.cancelFlag || samples.length === 0) {
+      toast('Аналіз зупинено');
+      renderStage();
+      return;
+    }
+
+    // Find peak with chosen direction
+    const dir = $('dirMode').value;
+    const scoreFn = (s) => {
+      if (dir === 'left') return -s.signed;
+      if (dir === 'right') return s.signed;
+      return Math.abs(s.signed);
+    };
+    let peakIdx = 0, bestScore = -Infinity;
+    for (let i = 0; i < samples.length; i++) {
+      const v = scoreFn(samples[i]);
+      if (v > bestScore) { bestScore = v; peakIdx = i; }
+    }
+
+    // Parabolic sub-frame refinement on peak
+    let peakAngle = Math.abs(samples[peakIdx].signed);
+    let peakSigned = samples[peakIdx].signed;
+    let peakT = samples[peakIdx].t;
+    if (peakIdx > 0 && peakIdx < samples.length - 1) {
+      const y1 = scoreFn(samples[peakIdx - 1]);
+      const y2 = scoreFn(samples[peakIdx]);
+      const y3 = scoreFn(samples[peakIdx + 1]);
+      const denom = y1 - 2 * y2 + y3;
+      if (denom < -1e-6) {
+        const delta = clamp(0.5 * (y1 - y3) / denom, -0.5, 0.5);
+        const yPeak = y2 - (y1 - y3) * (y1 - y3) / (8 * denom);
+        if (yPeak > 0 && yPeak < 45) {
+          peakAngle = yPeak;
+          peakSigned = dir === 'left' ? -yPeak : dir === 'right' ? yPeak : Math.sign(samples[peakIdx].signed || 1) * yPeak;
+          peakT = samples[peakIdx].t + delta * dt;
+        }
+      }
+    }
+
+    const pk = samples[peakIdx];
+    state.lastResult = {
+      mode: state.trackMode,
+      isManual: false,
+      samples,
+      peakIdx,
+      peakT,
+      peakAngle,
+      peakSigned,
+      peakDxMm: pk.dxMm,
+      peakConf: pk.conf,
+      peakGapMm: pk.gapMm ?? null
+    };
+
+    displayResult();
+    await seekTo(pk.t);
+    renderStage();
+    $('resultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  $('btnCancel').addEventListener('click', () => { state.cancelFlag = true; });
+
+  // ---------------- Manual Measurement ----------------
+  $('btnManualMode').addEventListener('click', () => {
+    setActiveStep('manual');
+    toast('Перейдіть на кадр максимуму та торкніться центру кульки', 3000);
+    stageCanvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  function recordManualMeasurement() {
+    const sc = computeScale();
+    if (!sc || !state.manualPt) return;
+    let refX = state.restL.x;
+    if (state.trackMode === 'elasticR' && state.restR) refX = state.restR.x;
+    else if (state.trackMode === 'pair' && state.restL && state.restR) {
+      const m1 = parseFloat(state.journal.m1) || 120;
+      const m2 = parseFloat(state.journal.m2) || 120;
+      refX = (m2 * state.restL.x + m1 * state.restR.x) / (m1 + m2);
+    }
+    const ang = dxNormToAngle(state.manualPt.x - refX, sc);
+    state.lastResult = {
+      mode: state.trackMode,
+      isManual: true,
+      samples: [],
+      peakIdx: -1,
+      peakT: state.manualTime,
+      peakAngle: ang.absDeg,
+      peakSigned: ang.signedDeg,
+      peakDxMm: ang.dxMm,
+      peakConf: 1,
+      peakGapMm: null
+    };
+    displayResult();
+  }
+
+  $('btnJumpPeak').addEventListener('click', () => {
+    if (!state.lastResult) return;
+    seekTo(state.lastResult.peakT);
+    stageCanvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  $('btnMeasureCurrent').addEventListener('click', () => {
+    if (!state.lastResult || state.lastResult.samples.length === 0) {
+      setActiveStep('manual');
+      toast('Торкніться центру кульки на поточному кадрі');
+      return;
+    }
+    const ct = videoEl.currentTime;
+    const samples = state.lastResult.samples;
+    let idx = 0, minDt = Math.abs(samples[0].t - ct);
+    for (let i = 1; i < samples.length; i++) {
+      const dt = Math.abs(samples[i].t - ct);
+      if (dt < minDt) { minDt = dt; idx = i; }
+    }
+    const pk = samples[idx];
+    state.lastResult.peakIdx = idx;
+    state.lastResult.peakT = pk.t;
+    state.lastResult.peakAngle = Math.abs(pk.signed);
+    state.lastResult.peakSigned = pk.signed;
+    state.lastResult.peakDxMm = pk.dxMm;
+    state.lastResult.peakConf = pk.conf;
+    state.lastResult.peakGapMm = pk.gapMm ?? null;
+    displayResult();
+    toast('Оновлено з поточного кадру ✅');
+  });
+
+  function displayResult() {
+    const r = state.lastResult;
+    if (!r) return;
+    $('resultCard').classList.remove('hidden');
+    const modeLabel = r.mode === 'elasticL' ? 'α₂′ (ліва)' : r.mode === 'pair' ? 'α₂″ (пара ЦМ)' : 'α₁′ (права)';
+    $('resMethodBadge').textContent = `${modeLabel} • ${r.isManual ? 'вручну' : 'автотрекінг'}`;
+    $('resAngleVal').textContent = `${fmt(r.peakAngle, 2)}°`;
+    const sideTxt = r.peakSigned < -0.05 ? 'ліворуч' : r.peakSigned > 0.05 ? 'праворуч' : 'центр';
+    $('resAngleSub').textContent = `Напрямок: ${sideTxt}${r.isManual ? '' : ' • параболічна інтерполяція'}`;
+    $('resTime').textContent = `t = ${fmt(r.peakT, 3)} с`;
+    $('resDx').textContent = `Δx = ${fmt(Math.abs(r.peakDxMm), 1)} мм`;
+    $('resConf').textContent = r.isManual ? 'Ручний кадр' : `Впевн.: ${Math.round(r.peakConf * 100)}%`;
+
+    const gw = $('gapWarning');
+    if (r.mode === 'pair' && r.peakGapMm != null) {
+      if (r.peakGapMm > 4.0) {
+        gw.className = 'callout callout-amber';
+        gw.innerHTML = `⚠ Зазор між кульками у піку ≈ <b>${fmt(r.peakGapMm, 1)} мм</b>. Вони рухаються не впритул — це не ідеально непружне зчеплення (α₂″ показує кут центру мас пари).`;
+        gw.classList.remove('hidden');
+      } else {
+        gw.className = 'callout callout-green';
+        gw.innerHTML = `✓ Кульки у піку майже впритул (зазор ≈ ${fmt(r.peakGapMm, 1)} мм).`;
+        gw.classList.remove('hidden');
+      }
+    } else {
+      gw.classList.add('hidden');
+    }
+
+    drawChart();
+    refreshSaveTrialDropdown();
+  }
+
+  function drawChart() {
+    const r = state.lastResult;
+    const w = chartCanvas.width;
+    const h = chartCanvas.height;
+    chartCtx.clearRect(0, 0, w, h);
+    if (!r || r.samples.length < 2) {
+      chartCtx.fillStyle = '#94a3b8';
+      chartCtx.font = '14px system-ui, sans-serif';
+      chartCtx.textAlign = 'center';
+      chartCtx.fillText('Ручний замір одного кадру (графік не будується)', w / 2, h / 2);
+      return;
+    }
+
+    const padL = 44, padR = 16, padT = 16, padB = 28;
+    const pw = w - padL - padR;
+    const ph = h - padT - padB;
+    const t0 = r.samples[0].t;
+    const t1 = r.samples[r.samples.length - 1].t;
+    let yMin = 0, yMax = 0;
+    for (const s of r.samples) {
+      if (s.signed < yMin) yMin = s.signed;
+      if (s.signed > yMax) yMax = s.signed;
+    }
+    const span = Math.max(2, yMax - yMin);
+    yMin -= span * 0.14;
+    yMax += span * 0.14;
+
+    const tx = (t) => padL + ((t - t0) / Math.max(1e-6, t1 - t0)) * pw;
+    const ty = (y) => padT + (1 - (y - yMin) / (yMax - yMin)) * ph;
+
+    // Grid
+    chartCtx.strokeStyle = '#e2e8f0';
+    chartCtx.lineWidth = 1;
+    chartCtx.fillStyle = '#64748b';
+    chartCtx.font = '11px system-ui, sans-serif';
+    chartCtx.textAlign = 'right';
+    chartCtx.textBaseline = 'middle';
+    const steps = 4;
+    for (let i = 0; i <= steps; i++) {
+      const val = yMin + (i / steps) * (yMax - yMin);
+      const y = ty(val);
+      chartCtx.beginPath(); chartCtx.moveTo(padL, y); chartCtx.lineTo(w - padR, y); chartCtx.stroke();
+      chartCtx.fillText(`${fmt(val, 1)}°`, padL - 6, y);
+    }
+
+    // Zero axis
+    if (yMin < 0 && yMax > 0) {
+      chartCtx.strokeStyle = '#94a3b8';
+      chartCtx.lineWidth = 1.5;
+      chartCtx.setLineDash([4, 4]);
+      const zy = ty(0);
+      chartCtx.beginPath(); chartCtx.moveTo(padL, zy); chartCtx.lineTo(w - padR, zy); chartCtx.stroke();
+      chartCtx.setLineDash([]);
+    }
+
+    // X labels
+    chartCtx.textAlign = 'center';
+    chartCtx.textBaseline = 'top';
+    for (let i = 0; i <= 4; i++) {
+      const t = t0 + (i / 4) * (t1 - t0);
+      chartCtx.fillText(`${fmt(t, 1)}с`, tx(t), h - padB + 6);
+    }
+
+    // Curve
+    chartCtx.strokeStyle = '#1d4ed8';
+    chartCtx.lineWidth = 2.6;
+    chartCtx.beginPath();
+    r.samples.forEach((s, i) => {
+      const x = tx(s.t), y = ty(s.signed);
+      if (i === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
+    });
+    chartCtx.stroke();
+
+    // Peak marker
+    const pk = r.samples[r.peakIdx];
+    if (pk) {
+      const px = tx(pk.t), py = ty(pk.signed);
+      chartCtx.fillStyle = '#dc2626';
+      chartCtx.beginPath(); chartCtx.arc(px, py, 6, 0, Math.PI * 2); chartCtx.fill();
+      chartCtx.strokeStyle = '#fff'; chartCtx.lineWidth = 2; chartCtx.stroke();
+    }
+  }
+
+  chartCanvas.addEventListener('click', (ev) => {
+    const r = state.lastResult;
+    if (!r || r.samples.length < 2) return;
+    const rect = chartCanvas.getBoundingClientRect();
+    const cx = (ev.clientX - rect.left) * (chartCanvas.width / rect.width);
+    const padL = 44, padR = 16;
+    const frac = clamp((cx - padL) / (chartCanvas.width - padL - padR), 0, 1);
+    const t0 = r.samples[0].t, t1 = r.samples[r.samples.length - 1].t;
+    seekTo(t0 + frac * (t1 - t0));
+  });
+
+  // ---------------- Save to Journal ----------------
+  function refreshSaveTrialDropdown() {
+    const sel = $('saveTrial');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    state.journal.rows.forEach((row, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = `Дослід №${idx + 1}`;
+      sel.appendChild(opt);
+    });
+    if (prev && Number(prev) < state.journal.rows.length) sel.value = prev;
+  }
+
+  $('btnSaveJournal').addEventListener('click', () => {
+    if (!state.lastResult) return;
+    const idx = parseInt($('saveTrial').value, 10) || 0;
+    const col = $('saveCol').value;
+    if (!state.journal.rows[idx]) return;
+    state.journal.rows[idx][col] = Number(state.lastResult.peakAngle.toFixed(2));
+    saveJournalState();
+    renderJournal();
+    toast(`Записано у Дослід №${idx + 1} (${fmt(state.lastResult.peakAngle, 2)}°) ✅`);
+  });
+
+  // ---------------- Journal Tab Logic & Physics Calculations ----------------
+  function syncConstantsToInputs() {
+    $('constL').value = state.journal.l;
+    $('constG').value = state.journal.g;
+    $('constM1').value = state.journal.m1;
+    $('constM2').value = state.journal.m2;
+    $('constD').value = state.journal.D;
+    $('timeUnit').value = state.journal.timeUnit;
+    $('calLenM').value = state.journal.l;
+    $('calLenM2').value = state.journal.l;
+    $('calDiaMm').value = state.journal.D;
+  }
+
+  ['constL', 'constG', 'constM1', 'constM2', 'constD', 'timeUnit'].forEach(id => {
+    $(id).addEventListener('input', () => {
+      state.journal.l = parseFloat($('constL').value) || 0.473;
+      state.journal.g = parseFloat($('constG').value) || 9.81;
+      state.journal.m1 = parseFloat($('constM1').value) || 120.0;
+      state.journal.m2 = parseFloat($('constM2').value) || 120.0;
+      state.journal.D = parseFloat($('constD').value) || 30.0;
+      state.journal.timeUnit = $('timeUnit').value;
+      saveJournalState();
+      syncLenInputs(state.journal.l);
+      $('calDiaMm').value = state.journal.D;
+      renderJournalCalcs();
+    });
+  });
+
+  function colStats(key) {
+    const vals = state.journal.rows
+      .map(r => parseFloat(r[key]))
+      .filter(v => Number.isFinite(v));
+    const n = vals.length;
+    if (n === 0) return { n: 0, mean: NaN, se: NaN };
+    const mean = vals.reduce((a, b) => a + b, 0) / n;
+    if (n < 2) return { n, mean, se: NaN };
+    const varSum = vals.reduce((a, b) => a + (b - mean) * (b - mean), 0);
+    const se = Math.sqrt(varSum / (n * (n - 1)));
+    return { n, mean, se };
+  }
+
+  function renderJournal() {
+    const unitLabel = state.journal.timeUnit === 'us' ? 'мкс' : state.journal.timeUnit === 'ms' ? 'мс' : 'с';
+    $('thTime').textContent = `t, ${unitLabel}`;
+    const tb = $('journalBody');
+    tb.innerHTML = '';
+
+    state.journal.rows.forEach((row, idx) => {
+      const tr = document.createElement('tr');
+      const tdNum = document.createElement('td');
+      tdNum.className = 'row-num';
+      tdNum.textContent = String(idx + 1);
+      tr.appendChild(tdNum);
+
+      ['a1', 'a1p', 'a2p', 'a2pp', 't'].forEach(key => {
+        const td = document.createElement('td');
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.step = 'any';
+        inp.placeholder = '—';
+        inp.value = row[key] === '' || row[key] == null ? '' : row[key];
+        inp.addEventListener('input', () => {
+          state.journal.rows[idx][key] = inp.value;
+          saveJournalState();
+          renderJournalStatsOnly();
+          renderJournalCalcs();
+        });
+        td.appendChild(inp);
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+
+    const avgTr = document.createElement('tr');
+    avgTr.className = 'avg-row';
+    avgTr.id = 'avgRow';
+    tb.appendChild(avgTr);
+
+    const errTr = document.createElement('tr');
+    errTr.className = 'err-row';
+    errTr.id = 'errRow';
+    tb.appendChild(errTr);
+
+    renderJournalStatsOnly();
+    renderJournalCalcs();
+    refreshSaveTrialDropdown();
+  }
+
+  function renderJournalStatsOnly() {
+    const keys = ['a1', 'a1p', 'a2p', 'a2pp', 't'];
+    const avgTr = $('avgRow');
+    const errTr = $('errRow');
+    if (!avgTr || !errTr) return;
+    const stats = keys.map(k => colStats(k));
+    avgTr.innerHTML = `<td>Сер.</td>` + stats.map((s, i) => `<td>${Number.isFinite(s.mean) ? fmt(s.mean, i === 4 ? 1 : 2) : '—'}</td>`).join('');
+    errTr.innerHTML = `<td>±s/√n</td>` + stats.map((s, i) => `<td>${Number.isFinite(s.se) ? fmt(s.se, i === 4 ? 1 : 2) : (s.n ? '—' : 'n=0')}</td>`).join('');
+  }
+
+  function velFromAngleDeg(deg, g, l) {
+    if (!Number.isFinite(deg)) return NaN;
+    return 2 * Math.sqrt(g * l) * Math.sin((deg * Math.PI / 180) / 2);
+  }
+
+  function getTimeSeconds(tRaw) {
+    if (!Number.isFinite(tRaw)) return NaN;
+    if (state.journal.timeUnit === 'us') return tRaw * 1e-6;
+    if (state.journal.timeUnit === 'ms') return tRaw * 1e-3;
+    return tRaw;
+  }
+
+  function computeAllPhysics() {
+    const g = state.journal.g;
+    const l = state.journal.l;
+    const m1 = state.journal.m1 / 1000; // kg
+    const m2 = state.journal.m2 / 1000; // kg
+
+    const sA1 = colStats('a1');
+    const sA1p = colStats('a1p');
+    const sA2p = colStats('a2p');
+    const sA2pp = colStats('a2pp');
+    const sT = colStats('t');
+
+    const V1 = velFromAngleDeg(sA1.mean, g, l);
+    const V1p = Number.isFinite(sA1p.mean) ? velFromAngleDeg(sA1p.mean, g, l) : NaN;
+    const V2p = velFromAngleDeg(sA2p.mean, g, l);
+    const V2pp = velFromAngleDeg(sA2pp.mean, g, l);
+    const tSec = getTimeSeconds(sT.mean);
+
+    const P = Number.isFinite(V1) ? m1 * V1 : NaN;
+    const Pp = Number.isFinite(V2p) ? (m1 * (Number.isFinite(V1p) ? V1p : 0) + m2 * V2p) : NaN;
+    const Ppp = Number.isFinite(V2pp) ? (m1 + m2) * V2pp : NaN;
+    const F = (Number.isFinite(V2p) && Number.isFinite(tSec) && tSec > 0) ? (m2 * V2p) / tSec : NaN;
+
+    const dPp = (Number.isFinite(P) && P > 0 && Number.isFinite(Pp)) ? Math.abs(P - Pp) / P * 100 : NaN;
+    const dPpp = (Number.isFinite(P) && P > 0 && Number.isFinite(Ppp)) ? Math.abs(P - Ppp) / P * 100 : NaN;
+
+    return { V1, V1p, V2p, V2pp, P, Pp, Ppp, F, tSec, dPp, dPpp, sA1, sA1p, sA2p, sA2pp, sT };
+  }
+
+  function renderJournalCalcs() {
+    const c = computeAllPhysics();
+    const boxes = [
+      ['V₁ (до удару)', Number.isFinite(c.V1) ? `${fmt(c.V1, 3)} м/с` : '—', '2√(gl)·sin(α₁/2)'],
+      ['V₁′ (вдаряюча після)', Number.isFinite(c.V1p) ? `${fmt(c.V1p, 3)} м/с` : '—', '2√(gl)·sin(α₁′/2)'],
+      ['V₂′ (друга, пружний)', Number.isFinite(c.V2p) ? `${fmt(c.V2p, 3)} м/с` : '—', '2√(gl)·sin(α₂′/2)'],
+      ['V₂″ (пара, непружн.)', Number.isFinite(c.V2pp) ? `${fmt(c.V2pp, 3)} м/с` : '—', '2√(gl)·sin(α₂″/2)'],
+      ['P (до удару)', Number.isFinite(c.P) ? `${fmt(c.P, 4)} кг·м/с` : '—', 'm₁·V₁ (формула 1)'],
+      ['P′ (пружний)', Number.isFinite(c.Pp) ? `${fmt(c.Pp, 4)} кг·м/с` : '—', 'm₁·V₁′ + m₂·V₂′ (3)'],
+      ['P″ (непружний)', Number.isFinite(c.Ppp) ? `${fmt(c.Ppp, 4)} кг·м/с` : '—', '(m₁ + m₂)·V₂″ (6)'],
+      ['Середня сила F', Number.isFinite(c.F) ? `${fmt(c.F, 1)} Н` : '—', 'm₂·V₂′ / t']
+    ];
+    $('calcGrid').innerHTML = boxes.map(([k, v, f]) =>
+      `<div class="res-box"><div class="rk">${k}</div><div class="rv">${v}</div><div class="rf">${f}</div></div>`
+    ).join('');
+
+    const checks = [];
+    if (Number.isFinite(c.dPp)) {
+      const cls = c.dPp <= 10 ? 'callout-green' : c.dPp <= 25 ? 'callout-amber' : 'callout-red';
+      checks.push(`<div class="callout ${cls}">Розбіжність імпульсу (пружний удар): <b>${fmt(c.dPp, 1)}%</b> (|P − P′| / P)</div>`);
+    }
+    if (Number.isFinite(c.dPpp)) {
+      const cls = c.dPpp <= 15 ? 'callout-green' : c.dPpp <= 35 ? 'callout-amber' : 'callout-red';
+      checks.push(`<div class="callout ${cls}">Розбіжність імпульсу (непружний удар): <b>${fmt(c.dPpp, 1)}%</b> (|P − P″| / P)</div>`);
+    }
+    $('calcChecks').innerHTML = checks.join('');
+  }
+
+  $('btnAddRow').addEventListener('click', () => {
+    state.journal.rows.push({ a1: '', a1p: '', a2p: '', a2pp: '', t: '' });
+    saveJournalState();
+    renderJournal();
+  });
+  $('btnRemoveRow').addEventListener('click', () => {
+    if (state.journal.rows.length <= 1) return;
+    state.journal.rows.pop();
+    saveJournalState();
+    renderJournal();
+  });
+  $('btnLoadDemo').addEventListener('click', () => {
+    const demo = [
+      { a1: 12.0, a1p: 0.4, a2p: 11.4, a2pp: 5.9, t: 210 },
+      { a1: 12.0, a1p: 0.2, a2p: 11.5, a2pp: 5.8, t: 205 },
+      { a1: 12.0, a1p: 0.5, a2p: 11.3, a2pp: 6.0, t: 214 }
+    ];
+    for (let i = 0; i < demo.length; i++) state.journal.rows[i] = { ...demo[i] };
+    state.journal.timeUnit = 'us';
+    syncConstantsToInputs();
+    saveJournalState();
+    renderJournal();
+    toast('Заповнено 3 тестові рядки для перевірки формул');
+  });
+  $('btnClearJournal').addEventListener('click', () => {
+    if (!confirm('Очистити всі рядки журналу?')) return;
+    state.journal.rows = Array.from({ length: 10 }, () => ({ a1: '', a1p: '', a2p: '', a2pp: '', t: '' }));
+    saveJournalState();
+    renderJournal();
+    toast('Журнал очищено');
+  });
+
+  $('btnExportCsv').addEventListener('click', () => {
+    const u = state.journal.timeUnit === 'us' ? 'мкс' : state.journal.timeUnit === 'ms' ? 'мс' : 'с';
+    const c = computeAllPhysics();
+    const lines = [
+      `Лабораторна робота №16;Установка ГРМ-08`,
+      `l, м;${state.journal.l};m1, г;${state.journal.m1};m2, г;${state.journal.m2};g, м/с²;${state.journal.g}`,
+      `№;α1, °;α1', °;α2', °;α2'', °;t, ${u}`
+    ];
+    state.journal.rows.forEach((r, i) => {
+      lines.push(`${i+1};${r.a1};${r.a1p};${r.a2p};${r.a2pp};${r.t}`);
+    });
+    lines.push(`Середнє;${fmt(c.sA1.mean,2)};${fmt(c.sA1p.mean,2)};${fmt(c.sA2p.mean,2)};${fmt(c.sA2pp.mean,2)};${fmt(c.sT.mean,2)}`);
+    lines.push('');
+    lines.push(`V1, м/с;${fmt(c.V1,4)}`);
+    lines.push(`V1', м/с;${fmt(c.V1p,4)}`);
+    lines.push(`V2', м/с;${fmt(c.V2p,4)}`);
+    lines.push(`V2'', м/с;${fmt(c.V2pp,4)}`);
+    lines.push(`P, кг·м/с;${fmt(c.P,5)}`);
+    lines.push(`P', кг·м/с;${fmt(c.Pp,5)}`);
+    lines.push(`P'', кг·м/с;${fmt(c.Ppp,5)}`);
+    lines.push(`F, Н;${fmt(c.F,2)}`);
+
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'grm08_lab16_results.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('CSV збережено ✅');
+  });
+
+  $('btnCopySummary').addEventListener('click', async () => {
+    const c = computeAllPhysics();
+    const u = state.journal.timeUnit === 'us' ? 'мкс' : state.journal.timeUnit === 'ms' ? 'мс' : 'с';
+    const text = [
+      'Лабораторна робота №16 (ГРМ-08)',
+      `l = ${state.journal.l} м, m₁ = ${state.journal.m1} г, m₂ = ${state.journal.m2} г`,
+      `α₁ = ${fmt(c.sA1.mean,2)}° | α₁′ = ${fmt(c.sA1p.mean,2)}° | α₂′ = ${fmt(c.sA2p.mean,2)}° | α₂″ = ${fmt(c.sA2pp.mean,2)}° | t = ${fmt(c.sT.mean,1)} ${u}`,
+      `V₁ = ${fmt(c.V1,3)} м/с | V₁′ = ${fmt(c.V1p,3)} м/с | V₂′ = ${fmt(c.V2p,3)} м/с | V₂″ = ${fmt(c.V2pp,3)} м/с`,
+      `P = ${fmt(c.P,4)} кг·м/с | P′ = ${fmt(c.Pp,4)} кг·м/с | P″ = ${fmt(c.Ppp,4)} кг·м/с`,
+      `F = ${fmt(c.F,1)} Н`
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Підсумок скопійовано 📋');
+    } catch {
+      toast('Не вдалося скопіювати');
+    }
+  });
+
+  // Init
+  syncConstantsToInputs();
+  renderJournal();
+})();
+</script>
+</body>
+</html>
