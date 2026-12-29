@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fpm08-lab16-v2';
+const CACHE_NAME = 'grm08-lab16-v2';
 const ASSETS = [
   './',
   './index.html',

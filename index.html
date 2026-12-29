@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="FPM-08" />
+  <meta name="apple-mobile-web-app-title" content="ГРМ-08" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>FPM-08 • Аналізатор Лаб. №16</title>
+  <title>ГРМ-08 • Аналізатор Лаб. №16</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -582,9 +582,9 @@
 
 <header class="app-header">
   <div class="brand">
-    <img src="./icon-192.png" alt="FPM-08" />
+    <img src="./icon-192.png" alt="ГРМ-08" />
     <div>
-      <div class="brand-title">FPM-08 • Лаб. №16</div>
+      <div class="brand-title">ГРМ-08 • Лаб. №16</div>
       <div class="brand-sub">Аналізатор відео співудару кульок</div>
     </div>
   </div>
@@ -711,6 +711,7 @@
       <div class="btn-row">
         <button id="btnAutoB1" type="button" class="btn btn-sm btn-soft" disabled>Авто B₁ = B₂ + D</button>
         <button id="btnRefreshTpl" type="button" class="btn btn-sm" disabled>Оновити шаблон тут</button>
+        <button id="btnPivot" type="button" class="btn btn-sm">📍 Підвіс лівої (для точності)</button>
         <button id="btnResetCalib" type="button" class="btn btn-sm btn-danger">Скинути</button>
       </div>
 
@@ -724,6 +725,7 @@
       <div class="card-title">2. Режим вимірювання та запуск</div>
 
       <div class="seg" role="tablist">
+        <div id="seqHint" style="width:100%;flex-basis:100%;grid-column:1/-1;font-size:13px;font-weight:700"></div>
         <button id="modeElasticL" type="button" class="active">α₂′ Ліва<br><span style="font-weight:400; font-size:10.5px;">(пружний)</span></button>
         <button id="modePair" type="button">α₂″ Пара (ЦМ)<br><span style="font-weight:400; font-size:10.5px;">(спільний рух)</span></button>
         <button id="modeElasticR" type="button">α₁′ Права<br><span style="font-weight:400; font-size:10.5px;">(пружний)</span></button>
@@ -836,7 +838,7 @@
     <div class="card">
       <details>
         <summary>
-          <span>Константи установки FPM-08</span>
+          <span>Константи установки ГРМ-08</span>
           <span class="chev">▼</span>
         </summary>
         <div class="field-grid mt-3">
@@ -926,7 +928,7 @@
       </p>
 
       <div id="installActionBox" class="hidden mb-2">
-        <button id="btnInstallPwa" type="button" class="btn btn-primary btn-full">📲 Встановити «FPM-08» на екран</button>
+        <button id="btnInstallPwa" type="button" class="btn btn-primary btn-full">📲 Встановити «ГРМ-08» на екран</button>
       </div>
 
       <div id="swStatusBox" class="callout callout-blue">Перевірка готовності до офлайн-роботи…</div>
@@ -952,7 +954,7 @@
     </div>
 
     <div class="card">
-      <div class="card-title">Поради для точної зйомки на FPM-08</div>
+      <div class="card-title">Поради для точної зйомки на ГРМ-08</div>
       <ul class="list-clean">
         <li><b>Висота камери:</b> тримайте телефон на рівні центрів кульок (а не нижче на столі), строго перпендикулярно площині коливань — це прибирає паралакс.</li>
         <li><b>Фіксація телефону:</b> поставте смартфон на упор/штатив — навіть легке тремтіння рук спотворює Δx.</li>
@@ -1136,7 +1138,7 @@
 
   window.addEventListener('appinstalled', () => {
     $('installActionBox').classList.add('hidden');
-    toast('FPM-08 додано на головний екран ✅');
+    toast('ГРМ-08 додано на головний екран ✅');
   });
 
   $('btnCopyUrl').addEventListener('click', async () => {
@@ -1150,7 +1152,7 @@
 
   $('btnShareUrl').addEventListener('click', async () => {
     if (navigator.share) {
-      try { await navigator.share({ title: 'FPM-08 • Лаб. №16', url: location.href }); } catch {}
+      try { await navigator.share({ title: 'ГРМ-08 • Лаб. №16', url: location.href }); } catch {}
     } else {
       try {
         await navigator.clipboard.writeText(location.href);
@@ -1351,6 +1353,22 @@
     return { dxMm, signedDeg, absDeg: Math.abs(signedDeg) };
   }
 
+  // Angle from the suspension point: pure pixel geometry, independent of scale
+  function ballAngle(ball, x, y, fallback) {
+    const P = state.pivot, rest = ball === 'R' ? state.restR : state.restL;
+    if (!P || !rest) return fallback;
+    const px = ball === 'R' ? P.x + state.restR.x - state.restL.x : P.x;
+    const py = ball === 'R' ? P.y + state.restR.y - state.restL.y : P.y;
+    const th = (a, b) => Math.atan2((a - px) * state.videoW, (b - py) * state.videoH);
+    const signedDeg = (th(x, y) - th(rest.x, rest.y)) * 180 / Math.PI;
+    return { dxMm: fallback.dxMm, signedDeg, absDeg: Math.abs(signedDeg) };
+  }
+  $('btnPivot').addEventListener('click', () => {
+    setActiveStep('pivot');
+    toast('Торкніться точки, де нитка лівої кульки кріпиться вгорі', 3500);
+    stageCanvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
   function setCalMode(mode) {
     state.calMode = mode;
     $('calModeDia').classList.toggle('active', mode === 'dia');
@@ -1385,11 +1403,13 @@
 
   function updateHint() {
     const map = {
+      pivot: 'Торкніться точки, де нитка ЛІВОЇ кульки кріпиться вгорі',
+      done: 'Мітки готові: натисніть «Аналізувати відрізок»',
       calA: state.calMode === 'dia' ? 'Торкніться ЛІВОГО краю кульки (можна тягнути з лупою)' : 'Торкніться поділки 0° на дуговій шкалі',
       calB: state.calMode === 'dia' ? 'Торкніться ПРАВОГО краю тієї ж кульки' : `Торкніться поділки ${$('calArcDeg').value}° на дуговій шкалі`,
       restL: 'Перейдіть на спокійний кадр і торкніться ЦЕНТРУ лівої кульки (B₂)',
       restR: 'Торкніться ЦЕНТРУ правої кульки (B₁) або натисніть «Авто B₁ = B₂ + D»',
-      manual: 'РУЧНИЙ ЗАМІР: торкніться центру кульки (або середини пари) на піковому кадрі'
+      manual: 'РУЧНИЙ ЗАМІР: торкніться центру кульки на піковому кадрі (для пари: лівої, якщо позначено підвіс, інакше середини пари)'
     };
     $('stageHint').textContent = map[state.activeStep] || '';
   }
@@ -1404,6 +1424,7 @@
     state.templateR = null;
     state.tplRFromL = false;
     state.manualPt = null;
+    state.pivot = null;
     state.activeStep = 'calA';
     updateCalibUI();
     renderStage();
@@ -1505,7 +1526,8 @@
   }
 
   function applyStepPoint(step, pt, finalize = false) {
-    if (step === 'calA') state.calA = pt;
+    if (step === 'pivot') state.pivot = pt;
+    else if (step === 'calA') state.calA = pt;
     else if (step === 'calB') state.calB = pt;
     else if (step === 'restL') state.restL = pt;
     else if (step === 'restR') { state.restR = pt; state.restRIsAuto = false; }
@@ -1529,6 +1551,7 @@
         recordManualMeasurement();
       }
       // Advance to next unset step automatically
+      if (step === 'pivot') setActiveStep(!state.calA ? 'calA' : !state.calB ? 'calB' : !state.restL ? 'restL' : !state.restR ? 'restR' : 'done');
       if (step === 'calA' && !state.calB) setActiveStep('calB');
       else if (step === 'calB' && !state.restL) setActiveStep('restL');
       else if (step === 'restL' && !state.restR) setActiveStep('restR');
@@ -1545,6 +1568,7 @@
     const pt = getNormPosFromEvent(ev);
     // Allow dragging an existing nearby marker directly
     const candidates = [
+      ['pivot', state.pivot],
       ['calA', state.calA],
       ['calB', state.calB],
       ['restL', state.restL],
@@ -1637,6 +1661,8 @@
     }
 
     const sc = computeScale();
+
+    if (state.pivot) drawPin(stageCtx, state.pivot.x * cw, state.pivot.y * ch, '#22c55e', 'P', 6);
 
     // Draw scale segment A-B
     if (state.calA && state.calB) {
@@ -1784,7 +1810,7 @@
 
   // ---------------- ZNCC Circularly-Masked Template Tracking ----------------
   function getProcDims() {
-    const procW = Math.min(440, state.videoW);
+    const procW = Math.min(720, state.videoW);
     const procH = Math.max(1, Math.round(state.videoH * (procW / state.videoW)));
     return { procW, procH };
   }
@@ -1815,7 +1841,7 @@
     const diaProc = sc.ballDiaPx * (procW / state.videoW);
     // Odd patch size around 1.05 * ball diameter (tight circle avoids background sleeve)
     let half = Math.round(diaProc * 0.52);
-    half = clamp(half, 7, 24);
+    half = clamp(half, 7, 40);
     const size = half * 2 + 1;
     const roiHalf = Math.ceil(diaProc * 1.15) + 4;
     const roi = grabRoiGray(ptNorm.y, roiHalf);
@@ -1902,7 +1928,15 @@
     return dot / (tNorm * Math.sqrt(pVar));
   }
 
-  function matchTemplate(roi, tpl, xMinPx, xMaxPx, yCenterProcPx, dyRangePx, prevXPx, maxJumpPx) {
+  function matchTemplate(roi, tpl, xMin, xMax, yc, dyr, prevX, maxJump) {
+    if (prevX != null) {
+      const near = matchFull(roi, tpl, Math.max(xMin, prevX - maxJump), Math.min(xMax, prevX + maxJump), yc, dyr, prevX, maxJump);
+      if (near.conf > 0.6) return near;
+    }
+    return matchFull(roi, tpl, xMin, xMax, yc, dyr, prevX, maxJump);
+  }
+
+  function matchFull(roi, tpl, xMinPx, xMaxPx, yCenterProcPx, dyRangePx, prevXPx, maxJumpPx) {
     const half = tpl.half;
     const x0 = clamp(Math.floor(xMinPx), half, roi.w - 1 - half);
     const x1 = clamp(Math.ceil(xMaxPx), x0, roi.w - 1 - half);
@@ -2056,7 +2090,7 @@
         const xMax = Math.min(procW - 1, (state.restL.x * procW) + diaProc * 0.55);
         const m = matchTemplate(roi, state.templateL, xMin, xMax, yCenterProc, dyRange, prevXT, maxJump);
         prevXT = m.xProc;
-        const ang = dxNormToAngle(m.xNorm - state.restL.x, sc);
+        const ang = ballAngle('L', m.xNorm, m.yNorm, dxNormToAngle(m.xNorm - state.restL.x, sc));
         samples.push({
           t, xTrack: m.xNorm, yTrack: m.yNorm,
           dxMm: ang.dxMm, signed: ang.signedDeg, angle: ang.absDeg, conf: m.conf
@@ -2066,7 +2100,7 @@
         const xMax = procW - 1;
         const m = matchTemplate(roi, state.templateR || state.templateL, xMin, xMax, yCenterProc, dyRange, prevXT, maxJump);
         prevXT = m.xProc;
-        const ang = dxNormToAngle(m.xNorm - state.restR.x, sc);
+        const ang = ballAngle('R', m.xNorm, m.yNorm, dxNormToAngle(m.xNorm - state.restR.x, sc));
         samples.push({
           t, xTrack: m.xNorm, yTrack: m.yNorm,
           dxMm: ang.dxMm, signed: ang.signedDeg, angle: ang.absDeg, conf: m.conf
@@ -2082,7 +2116,12 @@
         prevXR = mR.xProc;
 
         const xCM = (m2 * mL.xNorm + m1 * mR.xNorm) / (m1 + m2);
-        const ang = dxNormToAngle(xCM - restMidX, sc);
+        let ang = dxNormToAngle(xCM - restMidX, sc);
+        if (state.pivot) {
+          const aL = ballAngle('L', mL.xNorm, mL.yNorm, ang).signedDeg, aR = ballAngle('R', mR.xNorm, mR.yNorm, ang).signedDeg;
+          const sd = (m2 * aL + m1 * aR) / (m1 + m2);
+          ang = { dxMm: ang.dxMm, signedDeg: sd, absDeg: Math.abs(sd) };
+        }
         const sepMm = (mR.xNorm - mL.xNorm) * state.videoW * sc.mmPerPx;
         const gapMm = Math.max(0, sepMm - sc.Dmm);
         samples.push({
@@ -2179,7 +2218,9 @@
       const m2 = parseFloat(state.journal.m2) || 120;
       refX = (m2 * state.restL.x + m1 * state.restR.x) / (m1 + m2);
     }
-    const ang = dxNormToAngle(state.manualPt.x - refX, sc);
+    let ang = dxNormToAngle(state.manualPt.x - refX, sc);
+    // In pair mode tap the LEFT ball when the pivot is set
+    ang = ballAngle(state.trackMode === 'elasticR' ? 'R' : 'L', state.manualPt.x, state.manualPt.y, ang);
     state.lastResult = {
       mode: state.trackMode,
       isManual: true,
@@ -2376,6 +2417,27 @@
     renderJournal();
     toast(`Записано у Дослід №${idx + 1} (${fmt(state.lastResult.peakAngle, 2)}°) ✅`);
   });
+
+  const SEQ = { a2p: 'Крок 1/3 • пружний удар: ліва куля α₂′', a1p: 'Крок 2/3 • пружний удар: права куля α₁′ (відрізок після удару)', a2pp: 'Крок 3/3 • непружний удар: пара α₂″' };
+  const showSeq = () => { $('seqHint').textContent = SEQ[$('saveCol').value] || ''; };
+  ['modeElasticL', 'modeElasticR', 'modePair'].forEach(id => $(id).addEventListener('click', showSeq));
+  $('saveCol').addEventListener('change', showSeq);
+  $('btnSaveJournal').addEventListener('click', () => {
+    if (!state.lastResult) return;
+    const col = $('saveCol').value;
+    state.lastResult = null;
+    $('resultCard').classList.add('hidden');
+    if (col === 'a2p') { setTrackMode('elasticR'); toast('Записано. Тепер α₁′: натисніть «Аналізувати»', 4000); }
+    else if (col === 'a1p') { setTrackMode('pair'); toast('Записано. Відкрийте відео непружного удару', 4000); }
+    else {
+      const i = Number($('saveTrial').value) + 1;
+      if (i < state.journal.rows.length) $('saveTrial').value = String(i);
+      setTrackMode('elasticL'); toast('Дослід завершено. Відкрийте відео наступного', 4000);
+    }
+    showSeq();
+    stageCanvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  showSeq();
 
   // ---------------- Journal Tab Logic & Physics Calculations ----------------
   function syncConstantsToInputs() {
@@ -2580,7 +2642,7 @@
     const u = state.journal.timeUnit === 'us' ? 'мкс' : state.journal.timeUnit === 'ms' ? 'мс' : 'с';
     const c = computeAllPhysics();
     const lines = [
-      `Лабораторна робота №16;Установка FPM-08`,
+      `Лабораторна робота №16;Установка ГРМ-08`,
       `l, м;${state.journal.l};m1, г;${state.journal.m1};m2, г;${state.journal.m2};g, м/с²;${state.journal.g}`,
       `№;α1, °;α1', °;α2', °;α2'', °;t, ${u}`
     ];
@@ -2612,7 +2674,7 @@
     const c = computeAllPhysics();
     const u = state.journal.timeUnit === 'us' ? 'мкс' : state.journal.timeUnit === 'ms' ? 'мс' : 'с';
     const text = [
-      'Лабораторна робота №16 (FPM-08)',
+      'Лабораторна робота №16 (ГРМ-08)',
       `l = ${state.journal.l} м, m₁ = ${state.journal.m1} г, m₂ = ${state.journal.m2} г`,
       `α₁ = ${fmt(c.sA1.mean,2)}° | α₁′ = ${fmt(c.sA1p.mean,2)}° | α₂′ = ${fmt(c.sA2p.mean,2)}° | α₂″ = ${fmt(c.sA2pp.mean,2)}° | t = ${fmt(c.sT.mean,1)} ${u}`,
       `V₁ = ${fmt(c.V1,3)} м/с | V₁′ = ${fmt(c.V1p,3)} м/с | V₂′ = ${fmt(c.V2p,3)} м/с | V₂″ = ${fmt(c.V2pp,3)} м/с`,
