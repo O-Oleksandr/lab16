@@ -19,7 +19,7 @@ td,th{border-bottom:1px solid var(--line);padding:6px;text-align:right}
 <video id="v" muted playsinline preload="auto" style="position:absolute;width:1px;height:1px;opacity:0"></video>
 <div id="work" hidden>
 <p id="hint"></p>
-<input id="seek" type="range" min="0" step="0.0167" value="0" aria-label="Момент відео">
+<input id="seek" type="range" min="0" step="0.0333" value="0" aria-label="Момент відео">
 <canvas id="c"></canvas>
 <button id="undo">Позначити заново</button>
 <button id="run" class="go" disabled>Виміряти кути</button>
@@ -39,7 +39,7 @@ m.forEach((p,i)=>{x.strokeStyle=i<2?'#ffb000':'#00e5ff';x.beginPath();x.arc(p.x,
 function ui(){$('hint').textContent=steps[pts.length];$('run').disabled=pts.length<4||busy}
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;v.src=URL.createObjectURL(f);v.load();
 v.onloadeddata=async()=>{v.onloadeddata=null;try{await v.play()}catch(_){}v.pause();
-const k=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight));c.width=v.videoWidth*k;c.height=v.videoHeight*k;
+const k=Math.min(1,560/Math.max(v.videoWidth,v.videoHeight));c.width=v.videoWidth*k;c.height=v.videoHeight*k;
 $('seek').max=v.duration;$('seek').value=0;pts=[];$('work').hidden=false;$('out').hidden=true;await seek(0.01);draw();ui()};
 v.onerror=()=>alert('Телефон не зміг відкрити це відео. Зніміть його у форматі MP4 (H.264).')};
 $('seek').oninput=async e=>{if(busy)return;pts=[];ui();await seek(+e.target.value);draw()};
@@ -59,24 +59,27 @@ $('run').onclick=async()=>{busy=true;ui();try{
 const start=+$('seek').value||0.01;await seek(start);x.drawImage(v,0,0,c.width,c.height);let img=gray();
 const gap=Math.abs(pts[0].x-pts[2].x),r=Math.max(7,Math.round(gap*.42));
 const A=ball(img,pts[0],pts[1],r),B=ball(img,pts[2],pts[3],r),zero=B.th,side=Math.sign(A.P.x-B.P.x)||1;
-const bx=(b,t)=>b.P.x+b.R*Math.sin(t),data=[];let hit=-1,peak=0;
-for(let t=start;t<v.duration&&data.length<1500;t+=1/60){await seek(t);x.drawImage(v,0,0,c.width,c.height);img=gray();
+const bx=(b,t)=>b.P.x+b.R*Math.sin(t),data=[];let hit=-1,peak=0,first=0,joint=null;const mode=$('mode').value;
+for(let t=start;t<v.duration&&data.length<3600;t+=1/30){await seek(t);x.drawImage(v,0,0,c.width,c.height);img=gray();
 const a=track(img,A,q=>side*(bx(A,q)-bx(B,B.th+B.vel))>r),b=track(img,B,q=>side*(bx(A,a)-bx(B,q))>r);
 data.push([t-start,(a-zero)*D,(b-zero)*D]);
 draw([A.P,{x:bx(A,a),y:A.P.y+A.R*Math.cos(a)},B.P,{x:bx(B,b),y:B.P.y+B.R*Math.cos(b)}]);
 $('hint').textContent='Обробка: '+Math.round(100*t/v.duration)+'%';
-const dev=Math.abs((b-zero)*D);if(hit<0&&dev>1.5)hit=Math.max(0,data.length-4);
-if(hit>=0){peak=Math.max(peak,dev);if(peak>2.5&&dev<peak-2)break}}
+const dev=Math.abs((b-zero)*D);if(hit<0&&dev>1.5)hit=Math.max(0,data.length-2);
+if(hit>=0){peak=Math.max(peak,dev);if(!first&&peak>2.5&&dev<peak-2)first=data.length;
+if(first&&mode!='e')break;
+if(mode=='e'&&first&&data.length-hit>=60&&data.length%3==0){const w=data.slice(-45),amp=Math.max(...w.map(d=>Math.abs(d[1]+d[2])/2)),diff=Math.max(...w.map(d=>Math.abs(d[1]-d[2])));
+if(amp>1.5&&diff<.25*amp+.5){joint=amp;break}}}}
 if(hit<0)throw Error('Удар не знайдено: ліва куля не зрушила. Перевірте позначки та повторіть.');
 const ext=(arr,i)=>arr.reduce((m,d)=>Math.abs(d[i])>Math.abs(m)?d[i]:m,0);
-const a0=ext(data.slice(0,hit+1),1),after=data.slice(hit+4),a1=ext(after,1),a2=ext(after,2);
-last={mode:$('mode').value,a0:Math.abs(a0),a1:Math.abs(a1),a2:Math.abs(a2),forward:Math.sign(a1)!==Math.sign(a0)};
+const a0=ext(data.slice(0,hit+1),1),after=data.slice(hit+2,first||data.length),a1=ext(after,1),a2=ext(after,2);
+last={j:joint,mode,a0:Math.abs(a0),a1:Math.abs(a1),a2:Math.abs(a2),forward:Math.sign(a1)!==Math.sign(a0)};
 show(data);$('hint').textContent='Готово. Перевірте графік нижче.';
 }catch(e){$('hint').textContent=e.message}busy=false;$('run').disabled=false};
 const V=a=>2*Math.sqrt(g*L)*Math.sin(a/D/2),f=(n,d=1)=>n.toFixed(d).replace('.',',');
 function show(data){$('out').hidden=false;
-const rows=[['Кут пуску α₁',last.a0]].concat(last.mode=='e'?[['Права після удару α₁′',last.a1],['Ліва після удару α₂′',last.a2]]:[['Разом після удару α₂″',last.a2]]);
-$('res').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td><b>${f(r[1])}°</b></td></tr>`).join('');
+const rows=[['Кут пуску α₁',last.a0]].concat(last.mode=='e'?[['Права після удару α₁′',last.a1],['Ліва після удару α₂′',last.a2]]:[['Разом після удару α₂″',last.a2]]);if(last.j!=null)rows.push(['Разом після затухання',last.j]);
+$('res').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td><b>${f(r[1])}°</b></td></tr>`).join('')+(last.mode=='e'&&last.j==null?'<tr><th>Разом після затухання</th><td>не знайдено</td></tr>':'');
 const k=$('g').getContext('2d'),W=640,H=260,end=data[data.length-1][0]||1,max=Math.max(5,...data.flatMap(d=>[Math.abs(d[1]),Math.abs(d[2])]));
 k.clearRect(0,0,W,H);k.fillStyle='#888';k.fillRect(0,H/2,W,1);k.font='20px sans-serif';k.fillText('±'+f(max)+'°  помаранчевий: права, синій: ліва',8,22);
 [[1,'#d9731f'],[2,'#1597a5']].forEach(([i,col])=>{k.strokeStyle=col;k.lineWidth=3;k.beginPath();data.forEach(d=>k.lineTo(d[0]/end*W,H/2-d[i]/max*(H/2-30)));k.stroke()});phys()}
@@ -85,10 +88,10 @@ const P2=last.mode=='e'?M*(last.forward?1:-1)*V(last.a1)+M*v2:2*M*v2,t=+$('t').v
 $('phys').textContent=`Імпульс до удару: ${f(P,4)} кг·м/с, після: ${f(P2,4)} кг·м/с.`+(t>0?` Середня сила удару: ${f(M*v2/t,0)} Н.`:'')}
 $('t').oninput=phys;
 let log=[];try{log=JSON.parse(localStorage.getItem('lab16'))||[]}catch(_){}
-function table(){const keys=['a0','a1','a2'];let h='';
+function table(){const keys=['a0','a1','a2','j'];let h='';
 for(const[m,n]of[['e','Пружний'],['n','Непружний']]){const l=log.filter(o=>o.mode==m);if(!l.length)continue;
-const row=(name,o)=>`<tr><td>${name}</td>${keys.map(k=>`<td>${m=='n'&&k=='a1'?'':f(o[k])}</td>`).join('')}</tr>`;
-h+=`<tr><th>${n}</th><th>α₁</th><th>${m=='e'?'α₁′':''}</th><th>${m=='e'?'α₂′':'α₂″'}</th></tr>`+l.map((o,i)=>row(i+1,o)).join('')+row('Середнє',Object.fromEntries(keys.map(k=>[k,l.reduce((s,o)=>s+o[k],0)/l.length])))}
+const row=(name,o)=>`<tr><td>${name}</td>${keys.map(k=>`<td>${m=='n'&&k=='a1'?'':o[k]==null?'':f(o[k])}</td>`).join('')}</tr>`;
+h+=`<tr><th>${n}</th><th>α₁</th><th>${m=='e'?'α₁′':''}</th><th>${m=='e'?'α₂′':'α₂″'}</th><th>${m=='e'?'разом':''}</th></tr>`+l.map((o,i)=>row(i+1,o)).join('')+row('Середнє',Object.fromEntries(keys.map(k=>[k,(a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null)(l.map(o=>o[k]).filter(n=>n!=null))])))}
 $('log').innerHTML=h||'<tr><td>Ще немає дослідів. Виміряйте перший і додайте його сюди.</td></tr>'}
 const store=()=>{try{localStorage.setItem('lab16',JSON.stringify(log))}catch(_){}table()};
 $('save').onclick=()=>{if(last){log.push(last);last=null;store();$('out').hidden=true}};
