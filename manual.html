@@ -1,0 +1,48 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Покадровий аналіз — лаб. №16</title><link rel="manifest" href="manifest.json">
+<style>:root{color-scheme:light dark}body{max-width:640px;margin:auto;padding:12px;font:16px system-ui,sans-serif}canvas,input[type=range]{width:100%}button,select,input{font:inherit;padding:10px;margin:3px 0}input[type=number]{width:5.5em}.s{overflow-x:auto}table{border-collapse:collapse;font-size:14px;width:100%}td,th{border:1px solid #888;padding:4px;text-align:right;white-space:nowrap}</style></head><body>
+<h1>Покадровий аналіз</h1><p><a href="index.html">Автоматичний режим</a></p>
+<input id="file" type="file" accept="video/*"><video id="v" muted playsinline preload="auto" style="width:1px;height:1px;opacity:0"></video>
+<div id="work" hidden><p><b id="hint"></b></p><canvas id="c"></canvas><input id="seek" type="range" min="0" step="0.001" value="0">
+<div><button data-s="-10">−10 кадрів</button> <button data-s="-1">−1</button> <button data-s="1">+1</button> <button data-s="10">+10 кадрів</button> <button id="play">▶ / ❚❚</button></div>
+<p>Що позначаю: <select id="what"><option value="a0">α₁ пуск (права куля)</option><option value="a1">α₁′ права після удару</option><option value="a2">α₂′ ліва після удару</option><option value="n">α₂″ разом, непружний (ліва)</option><option value="j">разом після затухання (ліва)</option></select></p>
+<p id="cur"></p><button id="add">Записати дослід у таблицю</button> <button id="re">Позначити підвіси заново</button></div>
+<h2>Дані приладу</h2><p>l, м <input id="L" type="number" value="0.473" step="0.001"> m₁, г <input id="m1" type="number" value="120"> m₂, г <input id="m2" type="number" value="120"></p>
+<h2>Піки</h2><div class="s"><table id="peaks"></table></div><h2>Розрахунки</h2><div class="s"><table id="calc"></table></div>
+<button id="csv">Зберегти CSV</button> <button id="del">Видалити останній дослід</button>
+<script>
+const $=id=>document.getElementById(id),v=$('v'),c=$('c'),x=c.getContext('2d'),D=180/Math.PI;
+const ask=['Торкніться точки підвісу ПРАВОЇ кулі','Торкніться точки підвісу ЛІВОЇ кулі','Торкніться центра ЛІВОЇ кулі в спокої','Знайдіть кадр з піком, виберіть величину й торкніться центра кулі'];
+let p=[],mark=null,cur={},log=[];try{log=JSON.parse(localStorage.getItem('lab16m'))||[]}catch(_){}
+function draw(){if(v.readyState<2)return;x.drawImage(v,0,0,c.width,c.height);x.lineWidth=2;x.strokeStyle='#ffb000';
+p.forEach(q=>{x.beginPath();x.arc(q.x,q.y,5,0,7);x.stroke()});if(mark){x.strokeStyle='#00e5ff';x.beginPath();x.moveTo(mark.P.x,mark.P.y);x.lineTo(mark.x,mark.y);x.stroke()}$('hint').textContent=ask[p.length]}
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;v.src=URL.createObjectURL(f);v.onloadeddata=async()=>{try{await v.play()}catch(_){}v.pause();
+c.width=v.videoWidth;c.height=v.videoHeight;$('seek').max=v.duration;$('work').hidden=false;p=[];mark=null;cur={};show();v.currentTime=0.01};v.load()};
+v.onseeked=()=>{$('seek').value=v.currentTime;draw()};
+const go=t=>{v.pause();mark=null;v.currentTime=Math.max(0,Math.min(v.duration,t))};
+$('seek').oninput=e=>go(+e.target.value);
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go(v.currentTime+b.dataset.s/30));
+$('play').onclick=()=>{if(v.paused){mark=null;v.play();(function f(){draw();if(!v.paused)requestAnimationFrame(f)})()}else{v.pause();$('seek').value=v.currentTime}};
+c.onclick=e=>{if(!v.paused)return;const r=c.getBoundingClientRect(),q={x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height};
+if(p.length<3)p.push(q);else{const k=$('what').value,P=p[k=='a0'||k=='a1'?0:1];cur[k]=(Math.atan2(q.x-P.x,q.y-P.y)-Math.atan2(p[2].x-p[1].x,p[2].y-p[1].y))*D;mark={...q,P}}draw();show()};
+$('re').onclick=()=>{p=[];mark=null;cur={};draw();show()};
+const keys=['a0','a1','a2','n','j'],names=['α₁','α₁′','α₂′','α₂″','разом'],f=(n,d=1)=>n==null||!isFinite(n)?'—':n.toFixed(d).replace('.',',');
+const abs=(o,k)=>o[k]==null?null:Math.abs(o[k]);
+function calc(o){const l=+$('L').value,m1=$('m1').value/1000,m2=$('m2').value/1000,V=k=>o[k]==null?null:2*Math.sqrt(9.81*l)*Math.sin(Math.abs(o[k])/D/2);
+const V1=V('a0'),u1=V('a1'),u2=V('a2'),w=V('n'),s=u1!=null&&o.a0!=null&&Math.sign(o.a1)==Math.sign(o.a0)?-1:1,t=o.t*1e-6,after=u2??w;
+return[V1,u1==null?null:s*u1,u2,w,V1==null?null:m1*V1,u1!=null&&u2!=null?m1*s*u1+m2*u2:null,w==null?null:(m1+m2)*w,t>0&&after!=null?m2*after/t:null]}
+function table(id,head,rows){const avg=head.map((_,i)=>{const a=rows.map(r=>r[i]).filter(n=>n!=null);return a.length?a.reduce((s,n)=>s+n,0)/a.length:null});
+const d=id=='calc'?[3,3,3,3,4,4,4,0]:[];const tr=(n,r)=>`<tr><th>${n}</th>${r.map((q,i)=>`<td>${f(q,d[i]??1)}</td>`).join('')}</tr>`;
+$(id).innerHTML=`<tr><th>№</th>${head.map(h=>`<th>${h}</th>`).join('')}</tr>`+rows.map((r,i)=>tr(i+1,r)).join('')+(rows.length?tr('сер.',avg):'')}
+const data=o=>[...keys.map(k=>abs(o,k)),o.t||null];
+const H1=[...names,'t, мкс'],H2=['V₁','V₁′','V₂′','V₂″','P до','P′ пружн.','P непружн.','F, Н'];
+function show(){$('cur').textContent='Поточний дослід: '+(keys.map((k,i)=>cur[k]==null?'':`${names[i]} = ${f(Math.abs(cur[k]))}°`).filter(Boolean).join('; ')||'ще нічого не позначено');
+table('peaks',H1,log.map(data));table('calc',H2,log.map(calc))}
+const store=()=>{try{localStorage.setItem('lab16m',JSON.stringify(log))}catch(_){}show()};
+$('add').onclick=()=>{if(!Object.keys(cur).length)return;const t=prompt('Час зіткнення, мкс (можна залишити порожнім)');log.push({...cur,t:parseFloat((t||'').replace(',','.'))||null});cur={};mark=null;store();draw()};
+$('del').onclick=()=>{if(confirm('Видалити останній дослід?')){log.pop();store()}};
+['L','m1','m2'].forEach(i=>$(i).oninput=show);
+$('csv').onclick=()=>{const rows=[['№',...H1,...H2],...log.map((o,i)=>[i+1,...data(o),...calc(o)].map(q=>q==null?'':String(q).replace('.',',')))];
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.join(';')).join('\n')],{type:'text/csv'}));a.download='lab16.csv';a.click()};
+show();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
